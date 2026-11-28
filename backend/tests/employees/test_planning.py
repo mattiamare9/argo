@@ -94,3 +94,15 @@ async def test_list_search_and_pagination(session) -> None:
     assert [e.employee_id for e in page.items] == ["E002"]
     page = await employees.list_employees(session, page=2, page_size=2)
     assert page.total == 3 and len(page.items) == 1
+
+
+async def test_list_by_access_and_newest_first(session) -> None:
+    await apply(session, rec("E001"))
+    await apply(session, rec("E002"), rec("E003", "INACTIVE"))
+    await employees.grant_access(session, "E001", actor="t")
+    to_invite = await employees.list_employees(
+        session, status="ACTIVE", access="none", newest_first=True
+    )
+    assert [(e.employee_id, e.access) for e in to_invite.items] == [("E002", "none")]
+    granted = await employees.list_employees(session, access="granted")
+    assert [e.employee_id for e in granted.items] == ["E001"]

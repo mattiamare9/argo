@@ -24,6 +24,23 @@ class Employee(Base):
     status_changed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+    # Accesso concesso dal titolare con "Invita" (la sincronizzazione non lo concede mai);
+    # azzerato all'uscita e quando l'account risulta di una persona diversa.
+    access_granted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Nome di chi aveva l'accesso quando la fonte ha cambiato nome: accesso sospeso finché
+    # il titolare non dice se è la stessa persona (account riassegnabili, es. EduPLANWeb).
+    name_review_from: Mapped[str | None] = mapped_column(String(400))
+
+    @property
+    def access(self) -> str:
+        if self.access_granted_at is None:
+            return "none"
+        return "review" if self.name_review_from else "granted"
+
+    @property
+    def live(self) -> bool:
+        """Può entrare: attivo, invitato, nessuna verifica del nome in sospeso."""
+        return self.status == "ACTIVE" and self.access == "granted"
 
     __table_args__ = (
         CheckConstraint("status IN ('ACTIVE', 'INACTIVE')", name="status"),

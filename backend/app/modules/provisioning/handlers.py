@@ -31,11 +31,14 @@ def build_handlers(
     async def provision(payload: dict[str, Any]) -> None:
         user = user_of(payload)
         await identity.ensure_user(user)
+        # Ogni invito riparte da zero: un account riassegnato non deve far entrare con le
+        # passkey di chi lo usava prima (account EduPLANWeb riutilizzati).
+        await identity.reset_credentials(user.employee_id)
         await identity.set_enabled(user.employee_id, True)
-        if settings.send_invites:
-            await identity.send_enrollment(user.employee_id)
-        else:
-            logger.info("invito per %s non inviato (ARGO_SEND_INVITES=false)", user.employee_id)
+        await identity.send_enrollment(user.employee_id)
+
+    async def enable(payload: dict[str, Any]) -> None:
+        await identity.set_enabled(payload["employee_id"], True)
 
     async def update_profile(payload: dict[str, Any]) -> None:
         await identity.ensure_user(user_of(payload))
@@ -93,6 +96,7 @@ def build_handlers(
         "app.deprovision": app_deprovision,
         "identity.provision": provision,
         "identity.update_profile": update_profile,
+        "identity.enable": enable,
         "identity.disable": disable,
         "identity.logout": logout,
         "dashboard.revoke_sessions": revoke_dashboard,
@@ -103,16 +107,10 @@ def build_handlers(
     }
 
 
-# Passi che hanno senso solo se il dipendente è ancora nello stato che li ha generati.
-REQUIRES_STATUS = {
-    "identity.provision": "ACTIVE",
-    "identity.update_profile": "ACTIVE",
-    "app.provision": "ACTIVE",
-    "identity.disable": "INACTIVE",
-    "identity.logout": "INACTIVE",
-    "dashboard.revoke_sessions": "INACTIVE",
-    "app.deprovision": "INACTIVE",
-}
+# Passi che aprono un accesso (vanno eseguiti solo se l'accesso è "vivo": attivo, invitato,
+# nessuna verifica del nome in sospeso) e passi che lo chiudono (solo se non lo è più).
+OPENS_ACCESS = {"identity.provision", "identity.update_profile", "identity.enable"}
+REQUIRES_STATUS = {"app.provision": "ACTIVE", "app.deprovision": "INACTIVE"}
 
 
 def _current_only(
@@ -123,20 +121,27 @@ def _current_only(
     """Un job in ritardo (retry) non deve annullare un cambio più recente.
 
     Es. un invito ritentato dopo che il dipendente è uscito, o una disattivazione ritentata
-    dopo una riassunzione: il passo viene saltato e il run più recente fa testo.
+    dopo che il titolare ha confermato che era la stessa persona: il passo viene saltato e
+    il run più recente fa testo.
     """
 
     async def run(payload: dict[str, Any]) -> None:
         async with sessionmaker() as db:
-            status = await employees.current_status(db, payload["employee_id"])
-        if status is not None and status != REQUIRES_STATUS[kind]:
-            logger.info(
-                "%s per %s saltato: il dipendente ora è %s",
-                kind,
-                payload["employee_id"],
-                status,
-            )
-            return
+            employee = await employees.get(db, payload["employee_id"])
+        if employee is not None:
+            if kind in REQUIRES_STATUS:
+                stale = employee.status != REQUIRES_STATUS[kind]
+            else:
+                stale = employee.live != (kind in OPENS_ACCESS)
+            if stale:
+                logger.info(
+                    "%s per %s saltato: stato cambiato (%s, accesso %s)",
+                    kind,
+                    payload["employee_id"],
+                    employee.status,
+                    employee.access,
+                )
+                return
         await fn(payload)
 
     return run

@@ -7,7 +7,7 @@ come cambiarla. Le decisioni che toccano l'architettura hanno anche un ADR.
 
 | # | Decisione | Perché | Se vuoi cambiarla |
 |---|---|---|---|
-| 1 | **Il primo collegamento del file crea gli account di tutti i dipendenti attivi e manda a ciascuno l'invito passkey.** | Coerente con "rendiamo la vita semplice": onboarding automatico. | Già pronto l'interruttore: `ARGO_SEND_INVITES=false` crea gli account senza inviti; al go-live `python -m app.cli send-invites` li manda a tutti. Decidi tu quale usare. |
+| 1 | **Il primo collegamento del file crea gli account di tutti i dipendenti attivi e manda a ciascuno l'invito passkey.** | Coerente con "rendiamo la vita semplice": onboarding automatico. | **Superata il 2026-11-28:** la sincronizzazione registra soltanto; account e invito partono quando il titolare seleziona le persone e preme "Invita". |
 | 2 | **Conferma delle disattivazioni di massa: sia `iam-admin` sia `iam-owner`.** | Dopo la consegna l'amministratore operativo è il titolare. | In `synchronization/router.py` usare solo `require_role("iam-admin")`. |
 | 3 | **Soglia di massa: 3 o più disattivazioni nello stesso snapshot.** | Con 10–30 persone, 1–2 uscite insieme sono normali. | `ARGO_MASS_DEACTIVATION_THRESHOLD`. |
 | 4 | **"Riprova" di un passo fallito: solo `iam-admin`. "Fatto" su un passo manuale: anche il titolare.** | Il retry è un'azione tecnica; il passo manuale lo fa chi gestisce l'app. | `provisioning/router.py`. |
@@ -80,7 +80,7 @@ come cambiarla. Le decisioni che toccano l'architettura hanno anche un ADR.
 - **Pagina Registro** (audit, richiesta dalla specifica): filtri, ricerca, paginazione. I
   dettagli tecnici solo all'amministratore; i passi manuali in ambra "da fare a mano",
   non in rosso.
-- **Interruttore inviti** `ARGO_SEND_INVITES` + comando `send-invites` (vedi decisione 1).
+- ~~Interruttore inviti `ARGO_SEND_INVITES` + comando `send-invites`~~: sostituiti il 2026-11-28 dall'invito selettivo del titolare (vedi decisione 1).
 - **Ruolo DB `argo_app` in produzione**: API e worker non possono alterare l'audit né lo
   schema; solo le migrazioni usano il proprietario. Verificato su un Postgres usa-e-getta.
 - **Tema di login Argo** in Keycloak (vedi Interfaccia).

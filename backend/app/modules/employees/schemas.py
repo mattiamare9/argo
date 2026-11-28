@@ -24,6 +24,8 @@ class ChangeKind(StrEnum):
     UPDATED = "updated"  # solo anagrafica (email, nome)
     DEACTIVATED = "deactivated"
     REACTIVATED = "reactivated"
+    # Stesso account, nome diverso, mentre ha un accesso: forse riassegnato a un'altra persona.
+    RENAMED = "renamed"
     UNCHANGED = "unchanged"
 
 
@@ -43,6 +45,7 @@ class AppliedChange:
     email: str
     first_name: str
     last_name: str
+    had_access: bool = False  # accesso Argo vivo prima del cambio
 
 
 class EmployeeOut(BaseModel):
@@ -56,6 +59,9 @@ class EmployeeOut(BaseModel):
     status: Status
     source: str
     status_changed_at: datetime
+    created_at: datetime
+    access: Literal["none", "granted", "review"]
+    name_review_from: str | None
 
 
 class EmployeePage(BaseModel):

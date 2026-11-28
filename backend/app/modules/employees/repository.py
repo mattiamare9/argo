@@ -39,10 +39,20 @@ async def page(
     status: str | None,
     offset: int,
     limit: int,
+    access: str | None = None,
+    newest_first: bool = False,
 ) -> tuple[list[Employee], int]:
     query = select(Employee)
     if status:
         query = query.where(Employee.status == status)
+    if access == "none":
+        query = query.where(Employee.access_granted_at.is_(None))
+    elif access == "review":
+        query = query.where(Employee.name_review_from.is_not(None))
+    elif access == "granted":
+        query = query.where(
+            Employee.access_granted_at.is_not(None), Employee.name_review_from.is_(None)
+        )
     if search:
         pattern = f"%{search.lower()}%"
         query = query.where(
@@ -53,9 +63,10 @@ async def page(
             )
         )
     total = await session.scalar(select(func.count()).select_from(query.subquery())) or 0
+    order = (Employee.last_name, Employee.first_name)
+    if newest_first:  # "ultimi arrivati": per data di prima comparsa nella fonte
+        order = (Employee.created_at.desc(),)
     rows = await session.scalars(
-        query.order_by(Employee.last_name, Employee.first_name, Employee.employee_key)
-        .offset(offset)
-        .limit(limit)
+        query.order_by(*order, Employee.employee_key).offset(offset).limit(limit)
     )
     return list(rows), total

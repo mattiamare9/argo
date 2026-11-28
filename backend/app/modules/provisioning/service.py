@@ -11,28 +11,34 @@ from app.modules.employees import AppliedChange, ChangeKind
 from app.modules.jobs import Job, JobStatus
 from app.modules.provisioning.models import LifecycleRun
 
-RunKind = Literal["onboarding", "offboarding", "reactivation", "profile_update"]
+# "reactivation": solo nello storico (prima i rientri riaprivano l'accesso da soli).
+RunKind = Literal[
+    "onboarding", "offboarding", "profile_update", "suspension", "resume", "reactivation"
+]
 RunStatus = Literal["in_progress", "completed", "partial"]
+
+CLOSE_ACCESS = ["identity.disable", "identity.logout", "dashboard.revoke_sessions"]
 
 # Passi per tipo di operazione. Ogni passo è un job indipendente: un errore su uno non
 # annulla gli altri (specifica §9.1). Le app custom, la VPN e i SaaS si aggiungono qui.
-STEPS: dict[RunKind, list[str]] = {
-    "onboarding": ["identity.provision"],
-    "reactivation": ["identity.provision"],
+STEPS: dict[str, list[str]] = {
+    "onboarding": ["identity.provision"],  # solo su invito del titolare
     "profile_update": ["identity.update_profile"],
-    "offboarding": ["identity.disable", "identity.logout", "dashboard.revoke_sessions"],
+    "offboarding": CLOSE_ACCESS,  # solo per chi aveva un accesso Argo
+    "suspension": CLOSE_ACCESS,  # nome cambiato: in attesa del titolare
+    "resume": ["identity.update_profile", "identity.enable"],  # era la stessa persona
 }
 
 # Passi per ogni applicazione abilitata; il nome dell'app sta nell'etichetta del job.
-APP_STEPS: dict[RunKind, str] = {
+APP_STEPS: dict[str, str] = {
     "onboarding": "app.provision",
-    "reactivation": "app.provision",
-    "offboarding": "app.deprovision",
+    "offboarding": "app.deprovision",  # anche per chi non è mai stato invitato su Argo
 }
 
 STEP_LABELS = {
     "identity.provision": "Account e invito passkey",
     "identity.update_profile": "Aggiornamento anagrafica",
+    "identity.enable": "Riattivazione account",
     "identity.disable": "Disattivazione account",
     "identity.logout": "Chiusura sessioni di accesso",
     "dashboard.revoke_sessions": "Chiusura sessioni dashboard Argo",
@@ -40,15 +46,14 @@ STEP_LABELS = {
 
 
 def run_kind(change: AppliedChange) -> RunKind | None:
+    """Solo uscite e cambi di chi ha già un accesso: la creazione è sempre un invito."""
     if change.kind is ChangeKind.DEACTIVATED:
         return "offboarding"
-    if change.kind is ChangeKind.REACTIVATED:
-        return "reactivation"
-    if change.kind is ChangeKind.CREATED:
-        return "onboarding" if change.status == "ACTIVE" else None
-    if change.kind is ChangeKind.UPDATED and change.status == "ACTIVE":
-        return "profile_update"  # chi è inattivo non ha accessi da aggiornare
-    return None
+    if change.kind is ChangeKind.RENAMED:
+        return "suspension"
+    if change.kind is ChangeKind.UPDATED and change.status == "ACTIVE" and change.had_access:
+        return "profile_update"
+    return None  # nuovi arrivi e rientri: restano da invitare
 
 
 async def on_changes(
@@ -61,36 +66,87 @@ async def on_changes(
         kind = run_kind(change)
         if kind is None:
             continue
-        run = LifecycleRun(
-            employee_id=change.employee_id,
-            employee_name=f"{change.first_name} {change.last_name}",
-            kind=kind,
-            triggered_by=triggered_by,
-        )
-        db.add(run)
-        await db.flush()
-        payload = {
-            "employee_id": change.employee_id,
-            "email": change.email,
-            "first_name": change.first_name,
-            "last_name": change.last_name,
-        }
-        for step in STEPS[kind]:
-            await jobs.enqueue(
-                db, step, payload, idempotency_key=f"{run.id}:{step}", group_id=run.id
-            )
-        # Gli aggiornamenti di anagrafica (profile_update) non toccano ancora le app.
-        app_kind = APP_STEPS.get(kind)
-        for app in apps if app_kind else []:
-            await jobs.enqueue(
-                db,
-                app_kind,
-                {**payload, "app_id": str(app.id), "label": f"Account {app.name}"},
-                idempotency_key=f"{run.id}:{app_kind}:{app.id}",
-                group_id=run.id,
-            )
-        run_ids.append(run.id)
+        steps = STEPS[kind] if change.had_access else []
+        run_id = await _start_run(db, change, kind, steps, apps, triggered_by)
+        if run_id:
+            run_ids.append(run_id)
     return run_ids
+
+
+async def invite(db: AsyncSession, employee_ids: list[str], *, actor: str) -> list[uuid.UUID]:
+    """Il titolare invita: accesso concesso, account e invito passkey, account nelle app."""
+    apps = await applications.list_enabled(db)
+    run_ids = []
+    for employee_id in employee_ids:
+        employee = await employees.grant_access(db, employee_id, actor=actor)
+        run_id = await _start_run(
+            db, _as_change(employee), "onboarding", STEPS["onboarding"], apps, actor
+        )
+        run_ids.append(run_id)
+    return run_ids
+
+
+async def resolve_name_review(
+    db: AsyncSession, employee_id: str, *, same_person: bool, actor: str
+) -> uuid.UUID | None:
+    """Stessa persona: l'accesso riprende. Persona diversa: resta chiuso, torna da invitare."""
+    employee = await employees.resolve_name_review(
+        db, employee_id, same_person=same_person, actor=actor
+    )
+    if not same_person:
+        return None
+    return await _start_run(db, _as_change(employee), "resume", STEPS["resume"], [], actor)
+
+
+def _as_change(employee) -> AppliedChange:
+    return AppliedChange(
+        employee_id=employee.employee_id,
+        kind=ChangeKind.UNCHANGED,
+        status=employee.status,
+        profile_changed=False,
+        email=employee.email,
+        first_name=employee.first_name,
+        last_name=employee.last_name,
+        had_access=True,
+    )
+
+
+async def _start_run(
+    db: AsyncSession,
+    change: AppliedChange,
+    kind: RunKind,
+    steps: list[str],
+    apps: list,
+    triggered_by: str,
+) -> uuid.UUID | None:
+    app_kind = APP_STEPS.get(kind)
+    if not steps and not (app_kind and apps):
+        return None  # niente da fare: nessun run vuoto in Operazioni
+    run = LifecycleRun(
+        employee_id=change.employee_id,
+        employee_name=f"{change.first_name} {change.last_name}",
+        kind=kind,
+        triggered_by=triggered_by,
+    )
+    db.add(run)
+    await db.flush()
+    payload = {
+        "employee_id": change.employee_id,
+        "email": change.email,
+        "first_name": change.first_name,
+        "last_name": change.last_name,
+    }
+    for step in steps:
+        await jobs.enqueue(db, step, payload, idempotency_key=f"{run.id}:{step}", group_id=run.id)
+    for app in apps if app_kind else []:
+        await jobs.enqueue(
+            db,
+            app_kind,
+            {**payload, "app_id": str(app.id), "label": f"Account {app.name}"},
+            idempotency_key=f"{run.id}:{app_kind}:{app.id}",
+            group_id=run.id,
+        )
+    return run.id
 
 
 class StepOut(BaseModel):
@@ -185,11 +241,11 @@ class PlateOut(BaseModel):
     keys: list[KeyOut]
 
 
-def key_state(status: str, last_run: RunStatus | None) -> KeyState:
-    """Chiave appesa = accesso attivo; gancio vuoto = riconsegnato; ambra = non completato."""
-    if last_run in ("in_progress", "partial"):
+def key_state(status: str, last_run: RunStatus | None, access: str = "granted") -> KeyState:
+    """Chiave appesa = accesso attivo; gancio vuoto = nessun accesso; ambra = da completare."""
+    if last_run in ("in_progress", "partial") or access == "review":
         return "pending"
-    if status == "INACTIVE":
+    if status == "INACTIVE" or access == "none":
         return "returned"
     # Attivo senza alcun run: l'account non è mai stato creato da Argo, va verificato.
     return "hung" if last_run == "completed" else "pending"
@@ -231,7 +287,8 @@ async def board(db: AsyncSession) -> list[PlateOut]:
             status=p.status,
             keys=[
                 KeyOut(
-                    name="Account aziendale", state=key_state(p.status, latest.get(p.employee_id))
+                    name="Account aziendale",
+                    state=key_state(p.status, latest.get(p.employee_id), p.access),
                 ),
                 *(
                     KeyOut(

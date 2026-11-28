@@ -10,17 +10,21 @@ from app.modules.employees.schemas import (
 )
 from app.modules.employees.service import (
     MAX_PAGE_SIZE,
+    AccessRefused,
     apply_changes,
     count_missing,
-    current_status,
     find_email_conflicts,
+    get,
+    grant_access,
     key_of,
     list_employees,
     plan_changes,
+    resolve_name_review,
 )
 
 __all__ = [
     "MAX_PAGE_SIZE",
+    "AccessRefused",
     "AppliedChange",
     "ChangeKind",
     "EmployeeOut",
@@ -29,9 +33,11 @@ __all__ = [
     "PlannedChange",
     "apply_changes",
     "count_missing",
-    "current_status",
     "find_email_conflicts",
+    "get",
+    "grant_access",
     "key_of",
     "list_employees",
     "plan_changes",
+    "resolve_name_review",
 ]

@@ -83,7 +83,8 @@ Configurazione → Users (`ReadUsers`, anche i disattivati). Gira sulla VPS come
 (`deploy/sync-agent/eduplan.toml`, servizio `sync-agent` in `deploy/compose.prod.yaml`).
 Credenziali solo dall'ambiente: `EDUPLAN_USERNAME`, `EDUPLAN_PASSWORD`.
 
-- `employee_id` = `Id` di EduPLANWeb (numerico, non cambia mai); stato = campo `Attivo`.
+- `employee_id` = `edu-<Id>` (l'`Id` di EduPLANWeb non cambia mai; il prefisso perché Keycloak
+  vuole username di almeno 3 caratteri); stato = campo `Attivo`.
 - Account **esclusi** e scritti nel log (`docker compose logs sync-agent`), invece di bloccare
   tutto: campi vuoti (es. account "DA ASSEGNARE" senza cognome), email non valida, email
   usata da più account. Se tra gli account con la stessa email uno solo è attivo, vale

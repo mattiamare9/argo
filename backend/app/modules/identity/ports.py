@@ -29,6 +29,9 @@ class IdentityProvider(Protocol):
     async def logout(self, employee_id: str) -> None:
         """Chiude tutte le sessioni dell'utente sull'identity provider."""
 
+    async def reset_credentials(self, employee_id: str) -> None:
+        """Cancella passkey e password: l'utente dovrà registrarne una nuova."""
+
     async def send_enrollment(self, employee_id: str) -> None:
         """Invia l'email per registrare una passkey."""
 

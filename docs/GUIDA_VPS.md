@@ -180,7 +180,6 @@ Apri `nano .env.prod` e compila:
 | `ARGO_DOMAIN`, `ARGO_AUTH_DOMAIN` | i due indirizzi (gli stessi di `proxy/.env`) |
 | `POSTGRES_PASSWORD`, `ARGO_APP_DB_PASSWORD`, `KEYCLOAK_DB_PASSWORD`, `KC_ADMIN_PASSWORD`, `ARGO_BACKEND_CLIENT_SECRET`, `ARGO_DASHBOARD_CLIENT_SECRET` | una password generata ciascuna |
 | `ARGO_SECRETS_KEY` | la chiave generata col secondo comando |
-| `ARGO_SEND_INVITES` | `false` finché non si decide il giorno di partenza (domanda 5) |
 | `ARGO_SMTP_*` | i dati del servizio email |
 | `ARGO_BACKUP_PASSPHRASE` | una password generata: **salvala anche fuori dalla VPS** (es. password manager), senza non si leggono i backup |
 
@@ -242,6 +241,9 @@ docker compose -f compose.prod.yaml --env-file .env.prod logs sync-agent --tail 
 
 Deve comparire `Snapshot inviato: N dipendenti`. Le righe `escluso` sono gli account che
 Argo non può usare (senza cognome, email ripetuta…): sono da sistemare in EduPLANWeb.
+
+La lettura **non dà accessi a nessuno**: i dipendenti compaiono in Dipendenti → "Da invitare"
+e l'account con l'email per la passkey parte solo quando li selezioni e premi "Invita".
 
 ---
 

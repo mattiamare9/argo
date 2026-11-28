@@ -39,6 +39,9 @@ class FakeIdentity:
     async def send_enrollment(self, employee_id: str) -> None:
         self._call("send_enrollment", employee_id)
 
+    async def reset_credentials(self, employee_id: str) -> None:
+        self._call("reset_credentials", employee_id)
+
     async def grant_role(self, employee_id: str, role: str) -> None:
         self._call("grant_role", employee_id, role)
 
@@ -71,8 +74,33 @@ def handlers(identity, session):
     )
 
 
-def change(eid: str, kind: ChangeKind, status: str = "ACTIVE") -> AppliedChange:
-    return AppliedChange(eid, kind, status, False, f"{eid.lower()}@example.com", "Nome", eid)
+def change(
+    eid: str, kind: ChangeKind, status: str = "ACTIVE", had_access: bool = True
+) -> AppliedChange:
+    return AppliedChange(
+        eid, kind, status, False, f"{eid.lower()}@example.com", "Nome", eid, had_access
+    )
+
+
+async def sync(session, *people: tuple[str, str], first: str = "Nome") -> list[AppliedChange]:
+    """Applica uno snapshot (employee_id, stato) come farebbe la sincronizzazione."""
+    from app.modules import employees
+    from app.modules.employees import EmployeeRecord
+
+    records = [
+        EmployeeRecord(
+            employee_id=e,
+            email=f"{e.lower()}@example.com",
+            first_name=first,
+            last_name=e,
+            status=s,
+        )
+        for e, s in people
+    ]
+    plan = await employees.plan_changes(session, records)
+    applied = await employees.apply_changes(session, plan, source="t", actor="t")
+    await provisioning.on_changes(session, applied, triggered_by="t")
+    return applied
 
 
 async def drain(session, handlers, now: datetime | None = None) -> None:
@@ -84,11 +112,116 @@ async def runs(session) -> dict[str, provisioning.RunOut]:
     return {r.employee_id: r for r in await provisioning.list_runs(session, only_open=False)}
 
 
-async def test_new_active_employee_is_onboarded(session, handlers, identity) -> None:
-    await provisioning.on_changes(session, [change("E001", ChangeKind.CREATED)], triggered_by="t")
+async def test_new_active_employee_waits_for_an_invite(session, handlers, identity) -> None:
+    await sync(session, ("E001", "ACTIVE"))
     await drain(session, handlers)
-    assert ("send_enrollment", "E001") in identity.calls
+    assert identity.calls == []  # la sincronizzazione registra soltanto
+    assert await runs(session) == {}
+
+    await provisioning.invite(session, ["E001"], actor="user:boss")
+    await drain(session, handlers)
+    # Ogni invito riparte da zero: niente passkey di chi usava l'account prima.
+    assert identity.calls == [
+        ("ensure_user", "E001"),
+        ("reset_credentials", "E001"),
+        ("set_enabled", "E001", True),
+        ("send_enrollment", "E001"),
+    ]
     assert (await runs(session))["E001"].status == "completed"
+
+
+async def test_invite_refused_for_inactive_or_already_invited(session) -> None:
+    from app.modules.employees import AccessRefused
+
+    await sync(session, ("A1", "ACTIVE"), ("I1", "INACTIVE"))
+    await provisioning.invite(session, ["A1"], actor="t")
+    with pytest.raises(AccessRefused, match="già un accesso"):
+        await provisioning.invite(session, ["A1"], actor="t")
+    with pytest.raises(AccessRefused, match="non è attivo"):
+        await provisioning.invite(session, ["I1"], actor="t")
+    with pytest.raises(LookupError):
+        await provisioning.invite(session, ["NESSUNO"], actor="t")
+
+
+async def test_leaving_clears_access_and_returning_waits_for_a_new_invite(
+    session, handlers, identity
+) -> None:
+    from app.modules import employees
+
+    await sync(session, ("E001", "ACTIVE"))
+    await provisioning.invite(session, ["E001"], actor="t")
+    await sync(session, ("E001", "INACTIVE"))
+    assert (await employees.get(session, "E001")).access == "none"
+    await drain(session, handlers)
+
+    identity.calls.clear()
+    applied = await sync(session, ("E001", "ACTIVE"))
+    assert applied[0].kind is ChangeKind.REACTIVATED
+    await drain(session, handlers)
+    assert identity.calls == []  # nessuna riapertura automatica
+
+
+async def test_renamed_account_is_suspended_until_the_owner_decides(
+    session, handlers, identity
+) -> None:
+    from app.modules import employees
+
+    await sync(session, ("E001", "ACTIVE"), first="Mario")
+    await provisioning.invite(session, ["E001"], actor="t")
+    await drain(session, handlers)
+    identity.calls.clear()
+
+    applied = await sync(session, ("E001", "ACTIVE"), first="Luigi")
+    assert applied[0].kind is ChangeKind.RENAMED
+    await drain(session, handlers)
+    assert ("set_enabled", "E001", False) in identity.calls
+    assert ("logout", "E001") in identity.calls
+    employee = await employees.get(session, "E001")
+    assert (employee.access, employee.name_review_from) == ("review", "Mario E001")
+    assert (await provisioning.list_runs(session, only_open=False))[0].kind == "suspension"
+
+    # Un altro snapshot con lo stesso nome nuovo non sospende di nuovo.
+    assert await sync(session, ("E001", "ACTIVE"), first="Luigi") == []  # nessun cambio
+
+    # Era la stessa persona: l'accesso riprende con il nome aggiornato.
+    identity.calls.clear()
+    await provisioning.resolve_name_review(session, "E001", same_person=True, actor="t")
+    await drain(session, handlers)
+    assert identity.calls == [("ensure_user", "E001"), ("set_enabled", "E001", True)]
+    assert (await employees.get(session, "E001")).access == "granted"
+
+
+async def test_renamed_account_of_another_person_goes_back_to_invite(
+    session, handlers, identity
+) -> None:
+    from app.modules import employees
+
+    await sync(session, ("E001", "ACTIVE"), first="Mario")
+    await provisioning.invite(session, ["E001"], actor="t")
+    await sync(session, ("E001", "ACTIVE"), first="Luigi")
+    await drain(session, handlers)
+
+    await provisioning.resolve_name_review(session, "E001", same_person=False, actor="t")
+    assert (await employees.get(session, "E001")).access == "none"
+    with pytest.raises(employees.AccessRefused):
+        await provisioning.resolve_name_review(session, "E001", same_person=True, actor="t")
+
+    identity.calls.clear()
+    await provisioning.invite(session, ["E001"], actor="t")
+    await drain(session, handlers)
+    assert ("reset_credentials", "E001") in identity.calls  # le passkey di Mario non valgono
+
+
+async def test_name_changes_that_do_not_suspend(session, handlers) -> None:
+    await sync(session, ("E001", "ACTIVE"), first="Mario")
+    # Senza accesso non c'è niente da sospendere: si aggiorna e basta.
+    assert (await sync(session, ("E001", "ACTIVE"), first="Luigi"))[0].kind is ChangeKind.UPDATED
+    await provisioning.invite(session, ["E001"], actor="t")
+    # Maiuscole e spazi non cambiano la persona.
+    applied = await sync(session, ("E001", "ACTIVE"), first="  LUIGI ")
+    assert applied[0].kind is ChangeKind.UPDATED
+    kinds = [r.kind for r in await provisioning.list_runs(session, only_open=False)]
+    assert kinds == ["profile_update", "onboarding"]
 
 
 async def test_new_inactive_employee_gets_no_account(session, handlers, identity) -> None:
@@ -158,6 +291,11 @@ async def test_offboarding_without_account_asks_for_manual_check(session, handle
     assert statuses["identity.disable"] == "MANUAL_PENDING"
 
 
+async def test_leaving_without_access_or_apps_creates_no_empty_run(session) -> None:
+    leaving = [change("E001", ChangeKind.DEACTIVATED, "INACTIVE", had_access=False)]
+    assert await provisioning.on_changes(session, leaving, triggered_by="t") == []
+
+
 async def test_profile_update_of_inactive_employee_is_ignored(session) -> None:
     updated = [change("E001", ChangeKind.UPDATED, "INACTIVE")]
     assert await provisioning.on_changes(session, updated, triggered_by="t") == []
@@ -187,11 +325,20 @@ async def test_snapshot_to_offboarding_end_to_end(api, session, login_as, identi
         }
 
     await api.post("/api/v1/sync/snapshots", json=body("ACTIVE"), headers=headers)
+    await login_as(api, "iam-owner")
+    csrf = {"X-Argo-CSRF": "1"}
+    invited = await api.post(
+        "/api/provisioning/invitations", json={"employee_ids": ["E001"]}, headers=csrf
+    )
+    assert invited.json() == {"invited": 1}
+    again = await api.post(
+        "/api/provisioning/invitations", json={"employee_ids": ["E001"]}, headers=csrf
+    )
+    assert again.status_code == 409
     await drain(session, handlers)
     await api.post("/api/v1/sync/snapshots", json=body("INACTIVE"), headers=headers)
     await drain(session, handlers)
 
-    await login_as(api, "iam-owner")
     all_runs = (await api.get("/api/provisioning/runs")).json()
     assert [(r["kind"], r["status"]) for r in all_runs] == [
         ("offboarding", "completed"),
@@ -225,17 +372,8 @@ async def test_manual_step_resolution_requires_role(api, session, login_as) -> N
 
 
 async def test_board_shows_one_key_per_employee(api, session, login_as, handlers) -> None:
-    from app.modules import employees
-    from app.modules.employees import EmployeeRecord
-
-    records = [
-        EmployeeRecord(employee_id=e, email=f"{e}@x.it", first_name="N", last_name=e, status=s)
-        for e, s in [("A1", "ACTIVE"), ("A2", "ACTIVE"), ("I1", "INACTIVE")]
-    ]
-    applied = await employees.apply_changes(
-        session, await employees.plan_changes(session, records), source="t", actor="t"
-    )
-    await provisioning.on_changes(session, applied, triggered_by="t")
+    await sync(session, ("A1", "ACTIVE"), ("A2", "ACTIVE"), ("A3", "ACTIVE"), ("I1", "INACTIVE"))
+    await provisioning.invite(session, ["A1", "A2"], actor="t")
     await drain(session, handlers)
     # A2 riceve un offboarding che resta in corso: la chiave è in ambra.
     await provisioning.on_changes(
@@ -246,7 +384,8 @@ async def test_board_shows_one_key_per_employee(api, session, login_as, handlers
         p["employee_id"]: p["keys"][0]["state"]
         for p in (await api.get("/api/provisioning/board")).json()
     }
-    assert plates == {"A1": "hung", "A2": "pending", "I1": "returned"}
+    # A3 non è mai stato invitato: nessuna chiave, non un'anomalia.
+    assert plates == {"A1": "hung", "A2": "pending", "A3": "returned", "I1": "returned"}
 
 
 def test_key_state_rules() -> None:
@@ -257,6 +396,8 @@ def test_key_state_rules() -> None:
     assert key_state("INACTIVE", None) == "returned"
     assert key_state("INACTIVE", "completed") == "returned"
     assert key_state("INACTIVE", "partial") == "pending"
+    assert key_state("ACTIVE", None, "none") == "returned"
+    assert key_state("ACTIVE", "completed", "review") == "pending"
 
 
 def test_app_key_of_untouched_active_employee_is_hung() -> None:
@@ -276,9 +417,9 @@ async def test_stale_job_does_not_undo_a_newer_change(session, handlers, identit
         employee_id="E777", email="e777@x.it", first_name="N", last_name="C", status="ACTIVE"
     )
     plan = await employees.plan_changes(session, [record])
-    applied = await employees.apply_changes(session, plan, source="t", actor="t")
+    await employees.apply_changes(session, plan, source="t", actor="t")
     identity.failing.add("send_enrollment")
-    await provisioning.on_changes(session, applied, triggered_by="t")
+    await provisioning.invite(session, ["E777"], actor="t")
     await drain(session, handlers)  # provision fallisce: RETRYING
 
     leaving = record.model_copy(update={"status": "INACTIVE"})
@@ -292,15 +433,3 @@ async def test_stale_job_does_not_undo_a_newer_change(session, handlers, identit
     assert ("set_enabled", "E777", True) not in identity.calls
     assert ("send_enrollment", "E777") not in identity.calls
     assert ("set_enabled", "E777", False) in identity.calls
-
-
-async def test_invites_can_be_held_until_go_live(session, identity) -> None:
-    from app.core.config import Settings
-
-    held = provisioning.build_handlers(
-        identity, SameSession(session), Settings(database_url="x", send_invites=False), None
-    )
-    await provisioning.on_changes(session, [change("E900", ChangeKind.CREATED)], triggered_by="t")
-    await drain(session, held)
-    assert ("set_enabled", "E900", True) in identity.calls
-    assert ("send_enrollment", "E900") not in identity.calls

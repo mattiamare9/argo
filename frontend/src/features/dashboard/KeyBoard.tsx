@@ -4,13 +4,13 @@ import { cn } from "@/lib/utils"
 
 const LEGEND: { state: KeyState; label: string }[] = [
   { state: "hung", label: "Chiave appesa: accesso attivo" },
-  { state: "returned", label: "Gancio vuoto: accesso riconsegnato" },
+  { state: "returned", label: "Gancio vuoto: nessun accesso" },
   { state: "pending", label: "Chiave in ambra: operazione non completata" },
 ]
 
 const KEY_STATE_LABEL: Record<KeyState, string> = {
   hung: "attivo",
-  returned: "riconsegnato",
+  returned: "nessun accesso",
   pending: "operazione non completata",
 }
 

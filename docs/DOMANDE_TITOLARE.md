@@ -38,7 +38,7 @@ servono per i certificati HTTPS.
 **Chiedi:** al primo collegamento Argo crea l'account di tutti i dipendenti attivi e manda
 a ciascuno l'invito. Va bene tutti lo stesso giorno, o prima una prova con poche persone?
 **Perché:** è il momento in cui tutti ricevono un'email nuova; meglio che siano avvisati.
-**Cosa cambia:** l'interruttore `ARGO_SEND_INVITES` (inviti sospesi fino al giorno scelto).
+**Cosa cambia:** nulla da configurare: gli inviti partono solo quando il titolare li manda dalla dashboard.
 
 ## Dopo, con calma
 

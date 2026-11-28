@@ -41,11 +41,13 @@ poi il link in Mailpit (http://127.0.0.1:8025). Test E2E: `cd e2e && npm run pas
 
 1. **Risposte del titolare** (`docs/DOMANDE_TITOLARE.md`): sbloccano la produzione.
 2. **Fonte dipendenti EduPLANWeb**: fatta (`sync-agent/argo_agent/sources/eduplan.py`, container
-   `sync-agent` sulla VPS). Da fare: tasto "Sincronizza ora", filtri per il titolare (interni,
-   ultimi arrivati), invio inviti selettivo, segnalazione in dashboard degli account esclusi.
-3. **Prima installazione sulla VPS Aruba** (195.231.64.149, 8 vCPU / 16 GB, condivisa con
-   altre app dietro `deploy/proxy`): seguire `DEPLOYMENT.md`,
-   poi attivare il deploy automatico (`DEPLOY_ENABLED` + segreti SSH).
+   `sync-agent` sulla VPS, codici `edu-<Id>`). Accessi solo su invito del titolare
+   (Dipendenti → "Da invitare"); cambio nome di chi ha accesso = sospensione + decisione.
+   Da fare: filtro interni/esterni, segnalazione in dashboard degli account esclusi,
+   eventuale tasto "Sincronizza ora".
+3. **VPS Aruba** (195.231.64.149): Argo in produzione su accessi.safetia.it / login.safetia.it,
+   deploy automatico attivo, backup notturno, monitoraggio. Da attivare: `sync-agent`
+   (`docs/GUIDA_VPS.md` 6.4) quando il titolare ha risposto sugli account anomali.
 4. **Email Microsoft 365**: app Entra ID con `SMTP.SendAsApp` (`DEPLOYMENT.md`, sezione Email).
 5. Dopo: conservazione dei log, connettori per i programmi reali, eventuale VPN.
 

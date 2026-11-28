@@ -23,6 +23,7 @@ async def test_full_lifecycle_against_keycloak(provider) -> None:
     await provider.ensure_user(user)
     await provider.ensure_user(user)  # idempotente
     await provider.grant_role(employee_id, "iam-owner")
+    await provider.reset_credentials(employee_id)  # permesso di leggere/cancellare credenziali
     await provider.send_enrollment(employee_id)
     await provider.set_enabled(employee_id, False)
     await provider.logout(employee_id)

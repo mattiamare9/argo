@@ -45,6 +45,11 @@ class KeycloakIdentityProvider:
         uid = await self._require_id(employee_id)
         await self._request("POST", f"/users/{uid}/logout")
 
+    async def reset_credentials(self, employee_id: str) -> None:
+        uid = await self._require_id(employee_id)
+        for credential in (await self._request("GET", f"/users/{uid}/credentials")).json():
+            await self._request("DELETE", f"/users/{uid}/credentials/{credential['id']}")
+
     async def send_enrollment(self, employee_id: str) -> None:
         uid = await self._require_id(employee_id)
         await self._request(

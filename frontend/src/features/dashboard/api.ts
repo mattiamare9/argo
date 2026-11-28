@@ -88,7 +88,13 @@ export type Run = {
   id: string
   employee_id: string
   employee_name: string
-  kind: "onboarding" | "offboarding" | "reactivation" | "profile_update"
+  kind:
+    | "onboarding"
+    | "offboarding"
+    | "reactivation"
+    | "profile_update"
+    | "suspension"
+    | "resume"
   status: "in_progress" | "completed" | "partial"
   triggered_by: string
   created_at: string

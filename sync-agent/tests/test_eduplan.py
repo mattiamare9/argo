@@ -79,8 +79,8 @@ def test_reads_active_and_inactive_with_stable_id(edu_cfg):
         [user(7, "mario@x.it"), user(9, "anna@x.it", "Anna", "Verdi", attivo=False)],
     )
     assert [(r.employee_id, r.email, r.first_name, r.last_name, r.status) for r in records] == [
-        ("7", "mario@x.it", "Mario", "Rossi", "ACTIVE"),
-        ("9", "anna@x.it", "Anna", "Verdi", "INACTIVE"),
+        ("edu-7", "mario@x.it", "Mario", "Rossi", "ACTIVE"),
+        ("edu-9", "anna@x.it", "Anna", "Verdi", "INACTIVE"),
     ]
     assert fake.logins[0]["Username"] == "automazione@x.it"
 
@@ -99,7 +99,7 @@ def test_unusable_accounts_skipped_and_logged(edu_cfg, caplog):
             user(8, "rifatto@x.it"),
         ],
     )
-    assert sorted(r.employee_id for r in records) == ["1", "8"]
+    assert sorted(r.employee_id for r in records) == ["edu-1", "edu-8"]
     skipped = caplog.text
     for fragment in (
         "account 2 (u2) escluso: campi vuoti: Cognome",

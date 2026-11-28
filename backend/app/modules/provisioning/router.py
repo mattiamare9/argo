@@ -1,10 +1,12 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.modules import audit, jobs
+from app.modules import audit, employees, jobs
+from app.modules.provisioning import service
 from app.modules.provisioning.service import PlateOut, RunOut, board, list_runs
 from app.modules.sessions import CurrentUser, require_csrf, require_role
 
@@ -66,3 +68,47 @@ async def resolve_job(
     )
     await db.commit()
     return {"status": "SUCCESS"}
+
+
+class InviteIn(BaseModel):
+    employee_ids: list[str] = Field(min_length=1, max_length=100)
+
+
+class NameReviewIn(BaseModel):
+    same_person: bool
+
+
+@router.post("/invitations", dependencies=[Depends(require_csrf)])
+async def invite(
+    body: InviteIn, user: CurrentUser = Depends(DASHBOARD), db: AsyncSession = Depends(get_db)
+) -> dict[str, int]:
+    """Concede l'accesso: Argo crea l'account e manda l'invito. Tutti o nessuno."""
+    try:
+        runs = await service.invite(
+            db, list(dict.fromkeys(body.employee_ids)), actor=f"user:{user.username}"
+        )
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"Dipendente non trovato: {exc}") from exc
+    except employees.AccessRefused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    await db.commit()
+    return {"invited": len(runs)}
+
+
+@router.post("/name-reviews/{employee_id}", dependencies=[Depends(require_csrf)])
+async def resolve_name_review(
+    employee_id: str,
+    body: NameReviewIn,
+    user: CurrentUser = Depends(DASHBOARD),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    try:
+        await service.resolve_name_review(
+            db, employee_id, same_person=body.same_person, actor=f"user:{user.username}"
+        )
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dipendente non trovato") from exc
+    except employees.AccessRefused as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    await db.commit()
+    return {"access": "granted" if body.same_person else "none"}

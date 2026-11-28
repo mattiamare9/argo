@@ -45,6 +45,11 @@ class FakeKeycloak:
             return httpx.Response(404)
         if request.method == "PUT" and path.endswith(uid):
             self.users[uid].update(json.loads(request.content))
+        credentials = self.users[uid].setdefault("credentials", [])
+        if path.endswith("/credentials"):
+            return httpx.Response(200, json=credentials)
+        if "/credentials/" in path and request.method == "DELETE":
+            credentials[:] = [c for c in credentials if c["id"] != path.rsplit("/", 1)[1]]
         return httpx.Response(204)
 
 
@@ -102,6 +107,16 @@ async def test_logout_calls_keycloak(provider, kc) -> None:
     await provider.logout("E001")
     assert kc.requests[-1].method == "POST"
     assert kc.requests[-1].url.path.endswith("/logout")
+
+
+async def test_reset_credentials_deletes_every_passkey(provider, kc) -> None:
+    await provider.ensure_user(MARIO)
+    (user,) = kc.users.values()
+    user["credentials"] = [{"id": "c1", "type": "webauthn-passwordless"}, {"id": "c2"}]
+    await provider.reset_credentials("E001")
+    assert user["credentials"] == []
+    with pytest.raises(UserNotFound):
+        await provider.reset_credentials("NESSUNO")
 
 
 async def test_send_enrollment_requests_passkey_registration(provider, kc) -> None:

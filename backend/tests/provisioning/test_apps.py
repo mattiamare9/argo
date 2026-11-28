@@ -9,7 +9,7 @@ from app.core.config import Settings
 from app.modules import jobs, provisioning
 from app.modules.applications import Application
 from app.modules.employees import ChangeKind
-from tests.provisioning.test_lifecycle import FakeIdentity, SameSession, change, drain, runs
+from tests.provisioning.test_lifecycle import FakeIdentity, SameSession, change, drain, runs, sync
 
 SETTINGS = Settings(database_url="x", secrets_key=Fernet.generate_key().decode())
 
@@ -58,9 +58,24 @@ async def add_apps(session) -> tuple[Application, Application]:
     return manual, scim
 
 
-def mario(kind: ChangeKind = ChangeKind.DEACTIVATED, status: str = "INACTIVE"):
+def mario(kind: ChangeKind = ChangeKind.DEACTIVATED, status: str = "INACTIVE", access=True):
     c = change("E001", kind, status)
-    return type(c)(c.employee_id, c.kind, c.status, False, "mario@x.it", "Mario", "Rossi")
+    return type(c)(c.employee_id, c.kind, c.status, False, "mario@x.it", "Mario", "Rossi", access)
+
+
+async def add_mario(session) -> None:
+    from app.modules import employees
+    from app.modules.employees import EmployeeRecord
+
+    record = EmployeeRecord(
+        employee_id="E001",
+        email="mario@x.it",
+        first_name="Mario",
+        last_name="Rossi",
+        status="ACTIVE",
+    )
+    plan = await employees.plan_changes(session, [record])
+    await employees.apply_changes(session, plan, source="t", actor="t")
 
 
 async def test_offboarding_with_two_apps_is_partial_until_manual_step_is_resolved(
@@ -88,7 +103,8 @@ async def test_onboarding_provisions_apps_and_profile_update_does_not(
     session, handlers, scim_server
 ) -> None:
     await add_apps(session)
-    await provisioning.on_changes(session, [mario(ChangeKind.CREATED, "ACTIVE")], triggered_by="t")
+    await add_mario(session)
+    await provisioning.invite(session, ["E001"], actor="t")
     run = (await runs(session))["E001"]
     assert sorted(s.kind for s in run.steps) == [
         "app.provision",
@@ -105,6 +121,15 @@ async def test_onboarding_provisions_apps_and_profile_update_does_not(
         if r.kind == "profile_update"
     ]
     assert [s.kind for s in updated[0].steps] == ["identity.update_profile"]
+
+
+async def test_leaving_without_argo_access_still_closes_app_accounts(
+    session, handlers, scim_server
+) -> None:
+    await add_apps(session)
+    await provisioning.on_changes(session, [mario(access=False)], triggered_by="t")
+    run = (await runs(session))["E001"]
+    assert sorted(s.kind for s in run.steps) == ["app.deprovision", "app.deprovision"]
 
 
 async def test_disabled_apps_get_no_jobs_and_deleted_apps_need_manual_check(
@@ -127,34 +152,25 @@ async def test_disabled_apps_get_no_jobs_and_deleted_apps_need_manual_check(
 
 
 async def test_board_has_a_key_per_enabled_app(api, session, login_as, handlers) -> None:
-    manual, _ = await add_apps(session)
-    await provisioning.on_changes(session, [mario(ChangeKind.CREATED, "ACTIVE")], triggered_by="t")
+    await add_apps(session)
+    await add_mario(session)  # E001: l'unico utente che il finto SCIM conosce
+    await sync(session, ("E002", "ACTIVE"), ("E003", "INACTIVE"))
+    await provisioning.invite(session, ["E001"], actor="t")
     await drain(session, handlers)
     await login_as(api, "iam-owner")
 
     def keys(plate: dict) -> dict[str, str]:
         return {k["name"]: k["state"] for k in plate["keys"]}
 
-    from app.modules import employees
-    from app.modules.employees import EmployeeRecord
-
-    # E001 non esiste in anagrafica: la creo; E002 attivo senza job, E003 inattivo senza job.
-    records = [
-        EmployeeRecord(employee_id=e, email=f"{e}@x.it", first_name="N", last_name=e, status=s)
-        for e, s in [("E001", "ACTIVE"), ("E002", "ACTIVE"), ("E003", "INACTIVE")]
-    ]
-    await employees.apply_changes(
-        session, await employees.plan_changes(session, records), source="t", actor="t"
-    )
     plates = {p["employee_id"]: keys(p) for p in (await api.get("/api/provisioning/board")).json()}
     assert plates["E001"] == {
         "Account aziendale": "hung",
         "CRM": "hung",
         "FatturaFacile": "pending",  # passo manuale ancora da confermare
     }
-    # Attivo mai toccato da Argo: account aziendale da verificare, app presunte attive.
+    # Attivo mai invitato: nessun account aziendale, app presunte attive.
     assert plates["E002"] == {
-        "Account aziendale": "pending",
+        "Account aziendale": "returned",
         "CRM": "hung",
         "FatturaFacile": "hung",
     }

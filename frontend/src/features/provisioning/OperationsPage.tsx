@@ -16,10 +16,12 @@ const dateTime = new Intl.DateTimeFormat("it-IT", {
 })
 
 const KIND: Record<Run["kind"], string> = {
-  onboarding: "Nuovo accesso",
+  onboarding: "Invito",
   offboarding: "Chiusura accessi",
   reactivation: "Riattivazione",
   profile_update: "Aggiornamento dati",
+  suspension: "Sospensione: nome cambiato",
+  resume: "Ripresa accesso",
 }
 
 const STATUS: Record<Run["status"], string> = {

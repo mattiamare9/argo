@@ -98,7 +98,8 @@ def to_records(users: list[dict]) -> list[EmployeeRecord]:
                 _skip(u, "email usata da più account")
         for u in keep:
             row = {
-                "employee_id": _text(u["Id"]),
+                # Prefisso: Keycloak vuole username di almeno 3 caratteri ("7" è rifiutato).
+                "employee_id": f"edu-{_text(u['Id'])}",
                 "email": _text(u["Email"]),
                 "first_name": _text(u["Nome"]),
                 "last_name": _text(u["Cognome"]),
