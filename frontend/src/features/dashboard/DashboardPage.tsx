@@ -1,6 +1,6 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { AttentionList } from "@/features/dashboard/AttentionList"
-import { KeyBoard } from "@/features/dashboard/KeyBoard"
+import { KeyBoard, KeyLegend } from "@/features/dashboard/KeyBoard"
 import { ServiceLine } from "@/features/dashboard/ServiceLine"
 import {
   useBoard,
@@ -59,9 +59,12 @@ export function DashboardPage() {
           )}
         />
         <section aria-labelledby="quadro">
-          <h2 id="quadro" className="mb-4 text-base font-semibold">
-            Quadro accessi
-          </h2>
+          <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-baseline md:justify-between md:gap-8">
+            <h2 id="quadro" className="text-base font-semibold">
+              Quadro accessi
+            </h2>
+            <KeyLegend />
+          </div>
           {board.isPending ? (
             <Skeleton className="h-40 w-full" />
           ) : board.isError ? (

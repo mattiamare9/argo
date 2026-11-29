@@ -1,6 +1,6 @@
 ---
 name: Argo
-description: Light-only access dashboard where every access is a key on a porter's board, drawn in a lilac line.
+description: Access dashboard where every access is a key on a porter's board, drawn in a lilac line, in a light and a dark theme.
 colors:
   primary: "#6e52a3"
   primary-foreground: "#ffffff"
@@ -118,7 +118,7 @@ components:
 
 Argo reads like the key board in a building's porter lodge, redrawn as a transit line. Every access is a key: hung on its hook means active, an empty hook means returned, an amber key means a return that has not completed. Above the board, the services run as a thin lilac line with stations; while every station answers, the line runs whole. The structure comes from the key board, the palette from the line.
 
-The world is quiet on purpose. One typeface, one hue family, flat panels on a lilac-tinted paper. Nothing is neutral gray: every neutral carries a trace of the line's lilac. Colour that is not lilac means something, and only two things: amber for a key that has not come back, red for a service that has failed. When everything works, the page is one large sentence and a calm board. The system is light theme only, by decision: the dashboard is used in the office or on a phone during the day.
+The world is quiet on purpose. One typeface, one hue family, flat panels on a lilac-tinted paper. Nothing is neutral gray: every neutral carries a trace of the line's lilac. Colour that is not lilac means something, and only two things: amber for a key that has not come back, red for a service that has failed. When everything works, the page is one large sentence and a calm board. Two themes share the same roles: Lilac Paper by day and Violet Ink in the evening, chosen with a pill in the sidebar (the first visit follows the device). The login page follows the device's scheme.
 
 Density is low and the hierarchy is carried by scale, not ornament. A single status sentence at manifesto size owns each screen; everything else steps down to body and label sizes in the same face. Phone and desktop are equal: the sidebar collapses into a top bar, the board stacks into one column.
 
@@ -131,7 +131,7 @@ Density is low and the hierarchy is carried by scale, not ornament. A single sta
 - Key metaphor: hung, empty hook, amber.
 - Services as a line with stations that breaks when a station fails.
 - Flat panels; the board is the only recessed surface.
-- Light theme only.
+- Light and dark themes, same roles and contrasts (every text pair ≥4.5:1).
 
 ## Colors
 
@@ -166,6 +166,16 @@ A single lilac hue family over lilac-tinted paper, with amber and red held back 
 **The Reserved Signal Rule.** Amber means only "a key that has not come back"; red means only "a service or action at fault". Neither is ever a page or panel background, and neither appears when everything works.
 
 **The State Does Not Repaint Rule.** A fault changes the element that failed (a station ring, a line segment, a key), not the page. The headline changes words, not colour.
+
+### Dark theme (Violet Ink)
+The same roles on violet ink (`.dark` in `src/index.css`). Panels lift by getting lighter, the key board sinks by getting darker, and the lilac lightens so it still reads as text and as the line.
+- `background` #14121a, `card`/`popover` #1c1924, `muted` (board well) #100e15
+- `foreground` #ebe7f3, `muted-foreground` #a9a2bb
+- `primary`/`line`/`ring` #a88fe3 with `primary-foreground` #15111f (dark text on light lilac)
+- `secondary`/`accent`/`line-soft` #2a2440 with #d6cbf4
+- `border` #2a2635, `input` #3b3549
+- `pending` #e2a43c, `pending-foreground` #f2c773, `pending-soft` #33270f, `destructive` #f0806f
+- Board recess `inset 0 2px 8px rgb(0 0 0 / 0.45)` (`--board-recess`).
 
 ## Typography
 
@@ -252,6 +262,9 @@ The direction contract called for the break to show in amber; the build uses red
 - **Pending (not returned):** 2px Pending Amber outline over Amber Wash.
 - Every key is decorative (`aria-hidden`) and always paired with a text label; state never relies on colour alone.
 
+### Pill Switch
+A choice between two or three options (theme in the sidebar, IT/EN on the login page): a fully rounded Board Well tray with 3px padding; options are 12px, 600 weight, 0.04em tracking, Quiet Ink; the active option sits on a Panel White chip with the line's colour and the only outer lift in the system (`--pill-lift`, 1px blur). `role="radiogroup"`, each option a radio with a spoken name.
+
 ### Skeleton
 Board Well fill, 0.4rem corners, pulsing, sized to the content it replaces (the service line, the headline).
 
@@ -270,5 +283,5 @@ Board Well fill, 0.4rem corners, pulsing, sized to the content it replaces (the 
 - **Don't** use amber for service faults; amber belongs to keys that have not come back.
 - **Don't** introduce a second typeface or a gray from the default Tailwind palette.
 - **Don't** add drop shadows to cards, bars or buttons.
-- **Don't** add a dark theme or rely on `dark:` variants; Argo is light theme only.
+- **Don't** hard-code a colour in a component: every surface reads a token, so the dark theme stays complete. `dark:` follows the `.dark` class on `<html>`, never the media query.
 - **Don't** fill the board with invented employees, numbers or names before real data exists.

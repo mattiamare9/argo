@@ -4,11 +4,17 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { SearchIcon } from "lucide-react"
+import { CircleHelpIcon, SearchIcon } from "lucide-react"
 import { useDeferredValue, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { Skeleton } from "@/components/ui/skeleton"
 import {
   Table,
@@ -46,9 +52,10 @@ type EmployeePage = {
 type Filter = "all" | "invite" | "INACTIVE"
 
 const PAGE_SIZE = 25
+const TO_INVITE = "status=ACTIVE&access=none"
 const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium" })
 
-function useEmployees(search: string, filter: Filter, page: number) {
+function useEmployees(search: string, filter: Filter | null, page: number) {
   const params = new URLSearchParams({
     page: String(page),
     page_size: String(PAGE_SIZE),
@@ -64,6 +71,18 @@ function useEmployees(search: string, filter: Filter, page: number) {
     queryKey: ["employees", search, filter, page],
     queryFn: () => apiGet<EmployeePage>(`/api/employees?${params}`),
     placeholderData: keepPreviousData,
+    enabled: filter !== null,
+  })
+}
+
+function useInvite() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) =>
+      apiPost<{ invited: number }>("/api/provisioning/invitations", {
+        employee_ids: ids,
+      }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["employees"] }),
   })
 }
 
@@ -71,6 +90,64 @@ function accessLabel(e: Employee): string {
   if (e.status === "INACTIVE") return "—"
   if (e.access === "review") return "Sospeso: verifica il nome"
   return e.access === "granted" ? "Invitato" : "Da invitare"
+}
+
+/** Le regole di invito e sospensione, a portata di clic per chi amministra. */
+function AccessRules() {
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Come funzionano gli accessi"
+            className="text-muted-foreground"
+          />
+        }
+      >
+        <CircleHelpIcon aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-[min(26rem,calc(100vw-2rem))] gap-3 p-4 text-sm leading-relaxed"
+      >
+        <PopoverTitle className="text-base font-semibold">
+          Come funzionano gli accessi
+        </PopoverTitle>
+        <ul className="flex list-disc flex-col gap-2 pl-4 marker:text-muted-foreground">
+          <li>
+            <strong>Nuovi dipendenti.</strong> Argo li legge da EduPLANWeb e li
+            mette tra quelli da invitare, dai più recenti. Nessun account e
+            nessuna email finché non li inviti.
+          </li>
+          <li>
+            <strong>Invito.</strong> Crea l&apos;account e manda l&apos;email
+            per registrare la passkey. Cancella prima ogni vecchia passkey
+            dell&apos;account.
+          </li>
+          <li>
+            <strong>Nome cambiato.</strong> Se un account con accesso cambia
+            nome o cognome (per esempio perché è stato riassegnato),
+            l&apos;accesso viene sospeso subito. Scegli tu:{" "}
+            <em>stessa persona</em> lo riattiva, <em>persona diversa</em> lo
+            lascia chiuso e la persona torna da invitare. Maiuscole e spazi non
+            contano.
+          </li>
+          <li>
+            <strong>Uscita.</strong> Quando in EduPLANWeb una persona diventa
+            non attiva, Argo chiude il suo accesso. Se rientra, va invitata di
+            nuovo.
+          </li>
+          <li>
+            <strong>Programmi aziendali.</strong> A ogni uscita Argo crea anche
+            i passi per chiudere gli account nei programmi registrati in
+            Applicazioni, pure per chi non è mai stato invitato.
+          </li>
+        </ul>
+      </PopoverContent>
+    </Popover>
+  )
 }
 
 /** Account il cui nome è cambiato nella fonte mentre aveva un accesso: sospeso finché non decidi. */
@@ -152,13 +229,22 @@ function NameReviews() {
 }
 
 export function EmployeesPage() {
-  const client = useQueryClient()
   const [search, setSearch] = useState("")
-  const [filter, setFilter] = useState<Filter>("all")
+  const [chosen, setChosen] = useState<Filter | null>(null)
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const deferredSearch = useDeferredValue(search.trim())
+  const toInvite = useQuery({
+    queryKey: ["employees", "to-invite-count"],
+    queryFn: () =>
+      apiGet<EmployeePage>(`/api/employees?${TO_INVITE}&page_size=1`),
+  })
+  const waiting = toInvite.data?.total ?? 0
+  // Si apre dove serve: su chi è da invitare, finché c'è qualcuno.
+  const filter: Filter | null =
+    chosen ?? (toInvite.isPending ? null : waiting > 0 ? "invite" : "all")
   const employees = useEmployees(deferredSearch, filter, page)
+  const invite = useInvite()
   const pages = employees.data
     ? Math.max(1, Math.ceil(employees.data.total / PAGE_SIZE))
     : 1
@@ -166,14 +252,6 @@ export function EmployeesPage() {
   const pageIds = employees.data?.items.map((e) => e.employee_id) ?? []
   const allOnPage =
     pageIds.length > 0 && pageIds.every((id) => selected.has(id))
-  const invite = useMutation({
-    mutationFn: (ids: string[]) =>
-      apiPost<{ invited: number }>("/api/provisioning/invitations", {
-        employee_ids: ids,
-      }),
-    onSuccess: () => setSelected(new Set()),
-    onSettled: () => client.invalidateQueries({ queryKey: ["employees"] }),
-  })
 
   function toggle(id: string) {
     const next = new Set(selected)
@@ -182,14 +260,21 @@ export function EmployeesPage() {
     setSelected(next)
   }
 
+  function sendInvites(ids: string[]) {
+    invite.mutate(ids, { onSuccess: () => setSelected(new Set()) })
+  }
+
   return (
     <div className="flex flex-col gap-6 px-4 py-8 md:px-12 md:py-14">
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-bold tracking-[-0.03em]">Dipendenti</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-4xl font-bold tracking-[-0.03em]">Dipendenti</h1>
+          <AccessRules />
+        </div>
         <p className="max-w-[60ch] text-muted-foreground">
-          Come risultano dalla fonte dei dipendenti: si modificano solo lì. Argo
-          non dà accessi da solo: l&apos;account e l&apos;email per la passkey
-          partono quando inviti qualcuno.
+          Puoi modificare lo stato degli utenti su Eduplan. Argo rifletterà le
+          modifiche. Invita un utente per mandargli mail e passkey di
+          registrazione.
         </p>
       </div>
 
@@ -213,45 +298,59 @@ export function EmployeesPage() {
           />
         </div>
         <ToggleGroup
-          aria-label="Filtra per stato"
+          aria-label="Filtra"
           variant="outline"
-          value={[filter]}
+          value={filter ? [filter] : []}
           onValueChange={(value) => {
-            if (value[0]) setFilter(value[0] as Filter)
+            if (value[0]) setChosen(value[0] as Filter)
             setPage(1)
             setSelected(new Set())
           }}
         >
+          <ToggleGroupItem value="invite">
+            Da invitare
+            {waiting > 0 && (
+              <span className="rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums">
+                {waiting}
+              </span>
+            )}
+          </ToggleGroupItem>
           <ToggleGroupItem value="all">Tutti</ToggleGroupItem>
-          <ToggleGroupItem value="invite">Da invitare</ToggleGroupItem>
           <ToggleGroupItem value="INACTIVE">Non attivi</ToggleGroupItem>
         </ToggleGroup>
       </div>
 
-      {inviting && (
+      {inviting && (employees.data?.items.length ?? 0) > 0 && (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
           <Button
             disabled={selected.size === 0 || invite.isPending}
-            onClick={() => invite.mutate([...selected])}
+            onClick={() => sendInvites([...selected])}
           >
             {selected.size === 0
               ? "Seleziona chi invitare"
               : `Invita ${selected.size} ${selected.size === 1 ? "persona" : "persone"}`}
           </Button>
           <p aria-live="polite" className="text-sm text-muted-foreground">
-            {invite.isSuccess
-              ? `Inviti in partenza: ${invite.data.invited}. Ognuno riceve l'email per creare la passkey.`
-              : "Dagli ultimi arrivati. Ognuno riceverà l'email per creare la passkey."}
+            Dagli ultimi arrivati. Ognuno riceverà l&apos;email per creare la
+            passkey.
           </p>
-          {invite.isError && (
-            <p role="alert" className="text-sm text-destructive">
-              {invite.error.message}
-            </p>
-          )}
         </div>
       )}
+      <div aria-live="polite" className="empty:hidden">
+        {invite.isSuccess && (
+          <p className="text-sm text-muted-foreground">
+            Inviti in partenza: {invite.data.invited}. Ognuno riceve
+            l&apos;email per creare la passkey.
+          </p>
+        )}
+        {invite.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {invite.error.message}
+          </p>
+        )}
+      </div>
 
-      {employees.isPending ? (
+      {filter === null || employees.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : employees.isError ? (
         <p role="alert" className="text-destructive">
@@ -331,14 +430,28 @@ export function EmployeesPage() {
                       {e.status === "ACTIVE" ? "Attivo" : "Non attivo"}
                     </span>
                   </TableCell>
-                  <TableCell
-                    className={cn(
-                      e.access === "review"
-                        ? "font-medium text-pending-foreground"
-                        : "text-muted-foreground"
+                  <TableCell>
+                    {e.status === "ACTIVE" && e.access === "none" ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={invite.isPending}
+                        aria-label={`Invita ${e.first_name} ${e.last_name}`}
+                        onClick={() => sendInvites([e.employee_id])}
+                      >
+                        Invita
+                      </Button>
+                    ) : (
+                      <span
+                        className={cn(
+                          e.access === "review"
+                            ? "font-medium text-pending-foreground"
+                            : "text-muted-foreground"
+                        )}
+                      >
+                        {accessLabel(e)}
+                      </span>
                     )}
-                  >
-                    {accessLabel(e)}
                   </TableCell>
                   <TableCell className="text-muted-foreground tabular-nums">
                     {date.format(

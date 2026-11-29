@@ -1,7 +1,9 @@
-import { LogOutIcon } from "lucide-react"
+import { LogOutIcon, MoonIcon, SunIcon } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { PillSwitch } from "@/components/ui/pill-switch"
 import { useLogout, useMe, type Role } from "@/features/auth/api"
+import { useTheme } from "@/lib/theme"
 
 const ROLE_LABEL: Record<Role, string> = {
   "iam-admin": "Amministratore",
@@ -11,6 +13,7 @@ const ROLE_LABEL: Record<Role, string> = {
 export function UserMenu() {
   const me = useMe()
   const logout = useLogout()
+  const [theme, setTheme] = useTheme()
   if (!me.data) return null
 
   return (
@@ -23,6 +26,33 @@ export function UserMenu() {
           {me.data.roles.map((role) => ROLE_LABEL[role]).join(" · ")}
         </span>
       </div>
+      <PillSwitch
+        label="Tema"
+        value={theme}
+        onChange={setTheme}
+        options={[
+          {
+            value: "light",
+            name: "Tema chiaro",
+            label: (
+              <>
+                <SunIcon aria-hidden />
+                Chiaro
+              </>
+            ),
+          },
+          {
+            value: "dark",
+            name: "Tema scuro",
+            label: (
+              <>
+                <MoonIcon aria-hidden />
+                Scuro
+              </>
+            ),
+          },
+        ]}
+      />
       <Button
         variant="ghost"
         size="sm"

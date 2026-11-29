@@ -7,40 +7,58 @@
 }
 
 :root {
+  /* Linea Argo, chiaro. Nel tema scuro cambiano solo questi valori (in fondo al file). */
+  --argo-paper: #f6f5f9;
+  --argo-panel: #fdfcff;
+  --argo-ink: #1d1b26;
+  --argo-quiet: #5f5a70;
+  --argo-line: #6e52a3;
+  --argo-line-deep: #4a3678;
+  --argo-on-line: #ffffff;
+  --argo-hair: #e3dfec;
+  --argo-rule: #d8d2e5;
+  --argo-well: #eeebf3;
+  --argo-field: #fdfcff;
+  --argo-pill-lift: 0 1px 3px rgb(29 27 38 / 0.1);
+}
+
+:root,
+:root.pf-v5-theme-dark {
   --pf-v5-global--FontFamily--text: "Hanken Grotesk", sans-serif;
   --pf-v5-global--FontFamily--heading: "Hanken Grotesk", sans-serif;
   --pf-v5-global--FontFamily--redhat-updated--heading--sans-serif: "Hanken Grotesk", sans-serif;
   --pf-v5-global--FontFamily--redhat-updated--sans-serif: "Hanken Grotesk", sans-serif;
-  --pf-v5-global--primary-color--100: #6e52a3;
-  --pf-v5-global--primary-color--200: #4a3678;
-  --pf-v5-global--link--Color: #6e52a3;
-  --pf-v5-global--link--Color--hover: #4a3678;
-  --pf-v5-global--Color--100: #1d1b26;
-  --pf-v5-global--Color--200: #5f5a70;
-  --pf-v5-global--BorderColor--100: #d8d2e5;
-  --pf-v5-global--BackgroundColor--100: #fdfcff;
-  --pf-v5-global--active-color--100: #6e52a3;
+  --pf-v5-global--primary-color--100: var(--argo-line);
+  --pf-v5-global--primary-color--200: var(--argo-line-deep);
+  --pf-v5-global--link--Color: var(--argo-line);
+  --pf-v5-global--link--Color--hover: var(--argo-line-deep);
+  --pf-v5-global--Color--100: var(--argo-ink);
+  --pf-v5-global--Color--200: var(--argo-quiet);
+  --pf-v5-global--BorderColor--100: var(--argo-rule);
+  --pf-v5-global--BackgroundColor--100: var(--argo-panel);
+  --pf-v5-global--BackgroundColor--200: var(--argo-paper);
+  --pf-v5-global--active-color--100: var(--argo-line);
   --pf-v5-global--BorderRadius--sm: 0.4rem;
   /* Barra in cima al riquadro di login (styles.css di keycloak.v2). */
-  --keycloak-card-top-color: #6e52a3;
+  --keycloak-card-top-color: var(--argo-line);
 }
 
 html,
 body,
 #keycloak-bg,
 .pf-v5-c-login {
-  background: #f6f5f9 !important;
+  background: var(--argo-paper) !important;
   background-image: none !important;
-  color: #1d1b26;
+  color: var(--argo-ink);
 }
 
 ::selection {
-  background: #6e52a3;
-  color: #ffffff;
+  background: var(--argo-line);
+  color: var(--argo-on-line);
 }
 
 #kc-header-wrapper {
-  color: #1d1b26;
+  color: var(--argo-ink);
   font-weight: 700;
   font-size: 1.5rem;
   letter-spacing: -0.01em;
@@ -59,13 +77,13 @@ body,
   width: 1.75rem;
   height: 1.75rem;
   border-radius: 0.4rem;
-  background: #6e52a3;
-  color: #ffffff;
+  background: var(--argo-line);
+  color: var(--argo-on-line);
   font-size: 0.9rem;
 }
 
 .pf-v5-c-login__main {
-  border: 1px solid #e3dfec;
+  border: 1px solid var(--argo-hair);
   border-radius: 0.7rem;
   box-shadow: none;
   overflow: hidden; /* la barra lilla segue gli angoli arrotondati */
@@ -77,42 +95,45 @@ body,
 }
 
 .pf-v5-c-button.pf-m-primary {
-  background-color: #6e52a3;
+  background-color: var(--argo-line);
+  color: var(--argo-on-line);
   border-radius: 0.4rem;
 }
 
 .pf-v5-c-button.pf-m-primary:hover,
 .pf-v5-c-button.pf-m-primary:focus {
-  background-color: #4a3678;
+  background-color: var(--argo-line-deep);
 }
 
 :focus-visible {
-  outline: 2px solid #6e52a3;
+  outline: 2px solid var(--argo-line);
   outline-offset: 2px;
 }
 
 /* Regole di PatternFly più specifiche dei token: sovrascritte in modo mirato. */
 #kc-header-wrapper,
 #kc-header-wrapper * {
-  color: #1d1b26 !important;
+  color: var(--argo-ink) !important;
 }
 
 .pf-v5-c-form-control {
-  --pf-v5-c-form-control--after--BorderBottomColor: #d8d2e5;
-  --pf-v5-c-form-control--hover--after--BorderBottomColor: #6e52a3;
-  --pf-v5-c-form-control--m-success--after--BorderBottomColor: #6e52a3;
+  --pf-v5-c-form-control--BackgroundColor: var(--argo-field);
+  --pf-v5-c-form-control--after--BorderBottomColor: var(--argo-rule);
+  --pf-v5-c-form-control--hover--after--BorderBottomColor: var(--argo-line);
+  --pf-v5-c-form-control--m-success--after--BorderBottomColor: var(--argo-line);
 }
 
 .pf-v5-c-form-control::after {
-  border-bottom-color: #d8d2e5 !important;
+  border-bottom-color: var(--argo-rule) !important;
 }
 
 .pf-v5-c-form-control:focus-within::after {
-  border-bottom-color: #6e52a3 !important;
+  border-bottom-color: var(--argo-line) !important;
   border-bottom-width: 2px !important;
 }
 
-/* Selettore lingua a pill (js/argo.js). */
+/* Selettore lingua a pillola (js/argo.js): vaschetta tenue, pastiglia attiva sollevata.
+   Stessa forma del selettore tema della dashboard. */
 .pf-v5-c-login__main-header-utilities {
   display: flex;
   justify-content: flex-end;
@@ -121,26 +142,50 @@ body,
 .argo-lang {
   display: inline-flex;
   gap: 2px;
-  padding: 2px;
-  border: 1px solid #d8d2e5;
+  padding: 3px;
   border-radius: 999px;
+  background: var(--argo-well);
 }
 
 .argo-lang a {
-  padding: 0.2rem 0.65rem;
+  padding: 5px 12px;
   border-radius: 999px;
-  color: #5f5a70;
-  font-size: 0.8rem;
+  color: var(--argo-quiet);
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
   text-decoration: none;
+  transition: color 150ms ease-out, background-color 150ms ease-out;
 }
 
 .argo-lang a:hover {
-  color: #1d1b26;
+  color: var(--argo-ink);
+  text-decoration: none;
 }
 
 .argo-lang a[aria-current] {
-  background: #6e52a3;
-  color: #ffffff;
+  background: var(--argo-panel);
+  color: var(--argo-line);
+  box-shadow: var(--argo-pill-lift);
+}
+
+/* Scuro (segue il dispositivo: keycloak.v2 mette pf-v5-theme-dark su <html>). */
+:root.pf-v5-theme-dark {
+  --argo-paper: #14121a;
+  --argo-panel: #1c1924;
+  --argo-ink: #ebe7f3;
+  --argo-quiet: #a9a2bb;
+  --argo-line: #a88fe3;
+  --argo-line-deep: #c3b1ef;
+  --argo-on-line: #15111f;
+  --argo-hair: #2a2635;
+  --argo-rule: #3b3549;
+  --argo-well: #100e15;
+  --argo-field: #100e15;
+  --argo-pill-lift: 0 1px 3px rgb(0 0 0 / 0.5);
+}
+
+:root.pf-v5-theme-dark .pf-v5-c-login__main {
+  background: var(--argo-panel);
 }

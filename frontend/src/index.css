@@ -3,71 +3,109 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/hanken-grotesk";
 
+/* Tema scelto con il selettore (classe su <html>), non dal sistema: vedi src/lib/theme.ts. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: "Hanken Grotesk Variable", sans-serif;
-    --color-line: var(--line);
-    --color-line-soft: var(--line-soft);
-    --color-pending: var(--pending);
-    --color-pending-foreground: var(--pending-foreground);
-    --color-pending-soft: var(--pending-soft);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --color-foreground: var(--foreground);
-    --color-background: var(--background);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --font-heading: var(--font-sans);
+  --font-sans: "Hanken Grotesk Variable", sans-serif;
+  --color-line: var(--line);
+  --color-line-soft: var(--line-soft);
+  --color-pending: var(--pending);
+  --color-pending-foreground: var(--pending-foreground);
+  --color-pending-soft: var(--pending-soft);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /* Palette "Linea Argo": nessun grigio neutro, ogni neutro è tinto dal lilla della linea.
-   Solo tema chiaro: la dashboard si usa in ufficio o al telefono di giorno. */
+   Due temi: chiaro (di giorno) e scuro (la sera), stessi ruoli e stessi contrasti (≥4.5:1). */
 :root {
-    --background: #f6f5f9;
-    --foreground: #1d1b26;
-    --card: #fdfcff;
-    --card-foreground: #1d1b26;
-    --popover: #fdfcff;
-    --popover-foreground: #1d1b26;
-    --primary: #6e52a3;
-    --primary-foreground: #ffffff;
-    --secondary: #ece7f5;
-    --secondary-foreground: #4a3678;
-    --muted: #eeebf3;
-    --muted-foreground: #5f5a70;
-    --accent: #ece7f5;
-    --accent-foreground: #4a3678;
-    --destructive: #b8382c;
-    --border: #e3dfec;
-    --input: #d8d2e5;
-    --ring: #6e52a3;
-    --radius: 0.5rem;
+  --background: #f6f5f9;
+  --foreground: #1d1b26;
+  --card: #fdfcff;
+  --card-foreground: #1d1b26;
+  --popover: #fdfcff;
+  --popover-foreground: #1d1b26;
+  --primary: #6e52a3;
+  --primary-foreground: #ffffff;
+  --secondary: #ece7f5;
+  --secondary-foreground: #4a3678;
+  --muted: #eeebf3;
+  --muted-foreground: #5f5a70;
+  --accent: #ece7f5;
+  --accent-foreground: #4a3678;
+  --destructive: #b8382c;
+  --border: #e3dfec;
+  --input: #d8d2e5;
+  --ring: #6e52a3;
+  --radius: 0.5rem;
 
-    /* La linea: marchio, chiavi attive, servizi operativi. */
-    --line: #6e52a3;
-    --line-soft: #ece7f5;
-    /* In attesa / non riconsegnata. Il riempimento è ambra, il testo usa la variante scura. */
-    --pending: #c98a12;
-    --pending-foreground: #7a5106;
-    --pending-soft: #fbf1dc;
+  /* La linea: marchio, chiavi attive, servizi operativi. */
+  --line: #6e52a3;
+  --line-soft: #ece7f5;
+  /* In attesa / non riconsegnata. Il riempimento è ambra, il testo usa la variante scura. */
+  --pending: #c98a12;
+  --pending-foreground: #7a5106;
+  --pending-soft: #fbf1dc;
+  /* L'unica profondità: il quadro chiavi incassato nel muro. */
+  --board-recess: inset 0 2px 6px rgb(74 54 120 / 0.08);
+  /* La pastiglia attiva dei selettori a pillola. */
+  --pill-lift: 0 1px 3px rgb(29 27 38 / 0.1);
+}
+
+/* Scuro: inchiostro viola al posto della carta. I pannelli si staccano schiarendo, il quadro
+   si incassa scurendo; il lilla si schiarisce per restare leggibile come testo e linea. */
+.dark {
+  --background: #14121a;
+  --foreground: #ebe7f3;
+  --card: #1c1924;
+  --card-foreground: #ebe7f3;
+  --popover: #1c1924;
+  --popover-foreground: #ebe7f3;
+  --primary: #a88fe3;
+  --primary-foreground: #15111f;
+  --secondary: #2a2440;
+  --secondary-foreground: #d6cbf4;
+  --muted: #100e15;
+  --muted-foreground: #a9a2bb;
+  --accent: #2a2440;
+  --accent-foreground: #d6cbf4;
+  --destructive: #f0806f;
+  --border: #2a2635;
+  --input: #3b3549;
+  --ring: #a88fe3;
+
+  --line: #a88fe3;
+  --line-soft: #2a2440;
+  --pending: #e2a43c;
+  --pending-foreground: #f2c773;
+  --pending-soft: #33270f;
+  --board-recess: inset 0 2px 8px rgb(0 0 0 / 0.45);
+  --pill-lift: 0 1px 3px rgb(0 0 0 / 0.5);
 }
 
 @layer base {
@@ -77,6 +115,9 @@
   html {
     @apply font-sans;
     color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
     accent-color: var(--primary);
     scrollbar-color: var(--input) transparent;
   }

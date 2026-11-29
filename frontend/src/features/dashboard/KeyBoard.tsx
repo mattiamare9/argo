@@ -14,10 +14,27 @@ const KEY_STATE_LABEL: Record<KeyState, string> = {
   pending: "operazione non completata",
 }
 
+/** La legenda delle chiavi, accanto al titolo del quadro. */
+export function KeyLegend() {
+  return (
+    <ul
+      aria-label="Legenda"
+      className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground"
+    >
+      {LEGEND.map((item) => (
+        <li key={item.state} className="flex items-center gap-2">
+          <KeySwatch state={item.state} />
+          {item.label}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** Il quadro accessi: una targhetta per persona, una chiave per accesso gestito da Argo. */
 export function KeyBoard({ plates }: { plates: Plate[] }) {
   return (
-    <div className="flex flex-col gap-6 rounded-xl bg-muted p-4 shadow-[inset_0_2px_6px_rgb(74_54_120/0.08)] md:p-8">
+    <div className="flex flex-col gap-6 rounded-xl bg-muted p-4 shadow-(--board-recess) md:p-8">
       {plates.length === 0 ? (
         <div className="flex max-w-[60ch] flex-col gap-1.5">
           <p className="font-semibold">Il quadro è ancora vuoto</p>
@@ -66,17 +83,6 @@ export function KeyBoard({ plates }: { plates: Plate[] }) {
           ))}
         </ul>
       )}
-      <ul
-        aria-label="Legenda"
-        className="flex flex-col gap-3 border-t border-input pt-5 text-sm md:flex-row md:gap-8"
-      >
-        {LEGEND.map((item) => (
-          <li key={item.state} className="flex items-center gap-2.5">
-            <KeySwatch state={item.state} />
-            {item.label}
-          </li>
-        ))}
-      </ul>
     </div>
   )
 }
