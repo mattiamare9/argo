@@ -143,7 +143,8 @@ async def test_full_login_creates_session(client, idp, session) -> None:
 async def test_callback_with_wrong_state_is_rejected(client, idp) -> None:
     await start_login(client, idp)
     response = await client.get("/api/auth/callback", params={"code": "abc", "state": "altro"})
-    assert response.status_code == 400
+    assert response.status_code == 303
+    assert response.headers["location"] == "/accesso-non-riuscito"
     assert "argo_session" not in response.cookies
 
 
@@ -151,7 +152,8 @@ async def test_callback_with_wrong_nonce_is_rejected(client, idp) -> None:
     state = await start_login(client, idp)
     idp.nonce = "manomesso"
     response = await client.get("/api/auth/callback", params={"code": "abc", "state": state})
-    assert response.status_code == 400
+    assert response.headers["location"] == "/accesso-non-riuscito"
+    assert "argo_session" not in response.cookies
 
 
 async def test_idp_unreachable_during_callback_returns_502(client, idp) -> None:

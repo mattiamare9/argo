@@ -37,6 +37,9 @@ def _secure_cookies(request: Request) -> bool:
     return request.app.state.settings.environment == "production"
 
 
+LOGIN_FAILED_PAGE = "/accesso-non-riuscito"
+
+
 @router.get("/login", dependencies=[Depends(limit_auth)])
 async def login(
     request: Request,
@@ -75,8 +78,12 @@ async def callback(
         token, next_path = await service.complete_login(
             db, oidc, state=state, code=code, browser_state=request.cookies.get(LOGIN_COOKIE)
         )
-    except LoginRejected as exc:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Accesso non riuscito: {exc}") from exc
+    except LoginRejected:
+        # Pagina della dashboard con "Accedi di nuovo", non un JSON: capita a chi lascia la pagina
+        # di login aperta a lungo o la apre in due schede. Il motivo resta nel registro.
+        failed = RedirectResponse(LOGIN_FAILED_PAGE, status_code=status.HTTP_303_SEE_OTHER)
+        failed.delete_cookie(LOGIN_COOKIE, path="/api/auth")
+        return failed
     except OidcError as exc:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, "Servizio di accesso non raggiungibile"

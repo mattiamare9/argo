@@ -3,6 +3,7 @@ import { createBrowserRouter } from "react-router"
 import { AppLayout } from "@/components/layout/AppLayout"
 import { ApplicationsPage } from "@/features/applications/ApplicationsPage"
 import { AuditPage } from "@/features/audit/AuditPage"
+import { LoginFailedPage } from "@/features/auth/LoginFailedPage"
 import { RequireAuth } from "@/features/auth/RequireAuth"
 import { DashboardPage } from "@/features/dashboard/DashboardPage"
 import { EmployeesPage } from "@/features/employees/EmployeesPage"
@@ -10,6 +11,7 @@ import { OperationsPage } from "@/features/provisioning/OperationsPage"
 import { SyncPage } from "@/features/synchronization/SyncPage"
 
 export const router = createBrowserRouter([
+  { path: "accesso-non-riuscito", element: <LoginFailedPage /> },
   {
     element: (
       <RequireAuth>

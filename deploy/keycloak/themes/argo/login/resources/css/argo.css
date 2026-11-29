@@ -189,3 +189,45 @@ body,
 :root.pf-v5-theme-dark .pf-v5-c-login__main {
   background: var(--argo-panel);
 }
+
+/* "Cambia utente" accanto al nome già scelto: keycloak.v2 mostra solo un'icona con un
+   suggerimento a comparsa (tagliato dal riquadro). Qui la scritta è sempre visibile. */
+#reset-login {
+  padding-inline: 0.75rem;
+}
+
+#reset-login i {
+  display: none;
+}
+
+#reset-login .kc-tooltip-text {
+  position: static;
+  visibility: visible;
+  opacity: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--argo-line);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#reset-login .kc-tooltip-text::after {
+  display: none;
+}
+
+#reset-login:hover .kc-tooltip-text {
+  color: var(--argo-line-deep);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+/* Nome già scelto (sola lettura) e casella di "Cambia utente": niente grigio neutro. */
+.pf-v5-c-form-control.pf-m-readonly,
+.pf-v5-c-form-control.pf-m-readonly input,
+#reset-login {
+  background: var(--argo-well) !important;
+  color: var(--argo-ink);
+}

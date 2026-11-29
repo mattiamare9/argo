@@ -20,7 +20,7 @@ from app.modules.sessions.oidc import (
 
 IDLE_TIMEOUT = timedelta(minutes=30)  # allineato a ssoSessionIdleTimeout del realm
 ABSOLUTE_TIMEOUT = timedelta(hours=10)  # allineato a ssoSessionMaxLifespan
-LOGIN_ATTEMPT_TTL = timedelta(minutes=10)
+LOGIN_ATTEMPT_TTL = timedelta(minutes=30)  # come accessCodeLifespanLogin di Keycloak
 TOUCH_INTERVAL = timedelta(minutes=1)
 ROLE_RECHECK = timedelta(minutes=5)
 DASHBOARD_ROLES = frozenset({"iam-admin", "iam-owner"})
