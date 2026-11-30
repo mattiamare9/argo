@@ -41,10 +41,10 @@
 #     gestionale.azienda.it {
 #     	reverse_proxy gestionale:8080
 #     }
-#   sites/piantine.caddy (app interna statica in www/piantine, solo per chi ha il ruolo):
-#     piantine.azienda.it {
-#     	import argo_login app-piantine
-#     	root * /srv/piantine
+#   sites/segnaletica.caddy (app interna statica in www/segnaletica, solo per chi ha il ruolo):
+#     segnaletica.azienda.it {
+#     	import argo_login app-segnaletica
+#     	root * /srv/segnaletica
 #     	file_server
 #     }
 import sites/*.caddy

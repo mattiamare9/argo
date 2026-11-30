@@ -263,10 +263,9 @@ alla VPS, importalo e poi cancellalo.
 ```bash
 # dal PC
 scp argo-accessi-import.json root@195.231.64.149:/root/argo/deploy/
-# sulla VPS, in /root/argo/deploy
-docker compose -f compose.prod.yaml --env-file .env.prod cp argo-accessi-import.json api:/tmp/
-docker compose -f compose.prod.yaml --env-file .env.prod exec api \
-  python -m app.cli import-access /tmp/argo-accessi-import.json
+# sulla VPS, in /root/argo/deploy (il file passa dallo standard input: nel container non resta nulla)
+docker compose -f compose.prod.yaml --env-file .env.prod exec -T api \
+  python -m app.cli import-access /dev/stdin < argo-accessi-import.json
 rm argo-accessi-import.json
 ```
 
@@ -405,19 +404,19 @@ cd proxy && docker compose up -d && docker compose logs apps-login --tail 5
 
 Nel log deve comparire `OAuthProxy configured for Keycloak OIDC Client ID: argo-apps`.
 
-**Per ogni app interna** (esempio: le piantine su `piantine.safetia.it`):
+**Per ogni app interna** (esempio: le piantine su `segnaletica.safetia.it`):
 
-1. In Argo, Applicazioni → "Aggiungi" → **App interna**, identificativo `piantine`; poi spunta
-   i ruoli ammessi nella tabella. Argo crea il gruppo `app-piantine` e ci mette le persone.
-2. DNS: record A `piantine.safetia.it` → `195.231.64.149`.
+1. In Argo, Applicazioni → "Aggiungi" → **App interna**, identificativo `segnaletica` (le app del
+   vecchio pannello ci sono già dall'import della 6.5); poi spunta i ruoli ammessi nella tabella. Argo crea il gruppo `app-segnaletica` e ci mette le persone.
+2. DNS: record A `segnaletica.safetia.it` → `195.231.64.149`.
 3. I file dell'app (se è statica, come pev-app: il contenuto di `dist/`) in
-   `~/argo/deploy/proxy/www/piantine/`. Se invece è un container, come nella sezione sopra.
-4. `~/argo/deploy/proxy/sites/piantine.caddy`:
+   `~/argo/deploy/proxy/www/segnaletica/`. Se invece è un container, come nella sezione sopra.
+4. `~/argo/deploy/proxy/sites/segnaletica.caddy`:
 
 ```
-piantine.safetia.it {
-	import argo_login app-piantine
-	root * /srv/piantine
+segnaletica.safetia.it {
+	import argo_login app-segnaletica
+	root * /srv/segnaletica
 	file_server
 }
 ```
