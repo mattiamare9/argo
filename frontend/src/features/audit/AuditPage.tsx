@@ -74,6 +74,10 @@ const ACTIONS: Record<string, string> = {
   "job.manual_resolved": "Passo manuale confermato",
   "application.create": "Applicazione aggiunta",
   "application.update": "Applicazione modificata",
+  "api_key.create": "Chiave aggiunta",
+  "api_key.update": "Chiave modificata",
+  "api_key.delete": "Chiave eliminata",
+  "api_key.reveal": "Chiave mostrata",
   "application.delete": "Applicazione eliminata",
 }
 

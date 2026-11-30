@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
@@ -20,6 +22,7 @@ class Me(BaseModel):
     display_name: str
     email: str | None
     roles: list[str]
+    confirmed_until: datetime | None  # finestra aperta dall'ultima conferma con passkey
 
 
 class LogoutResult(BaseModel):
@@ -44,11 +47,12 @@ LOGIN_FAILED_PAGE = "/accesso-non-riuscito"
 async def login(
     request: Request,
     next: str | None = None,
+    confirm: bool = False,
     db: AsyncSession = Depends(get_db),
     oidc: OidcClient = Depends(get_oidc),
 ) -> RedirectResponse:
     try:
-        url, state = await service.start_login(db, oidc, next)
+        url, state = await service.start_login(db, oidc, next, confirm=confirm)
     except OidcError as exc:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, "Servizio di accesso non raggiungibile"
@@ -109,6 +113,7 @@ async def me(user: CurrentUser = Depends(current_user)) -> Me:
         display_name=user.display_name,
         email=user.email,
         roles=sorted(user.roles),
+        confirmed_until=user.confirmed_until,
     )
 
 

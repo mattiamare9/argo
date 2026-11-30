@@ -1,0 +1,378 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { CopyIcon, EyeIcon, EyeOffIcon, LockKeyholeIcon } from "lucide-react"
+import { useState, type FormEvent } from "react"
+
+import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useMe } from "@/features/auth/api"
+import { apiGet, apiPost, ApiError } from "@/lib/api"
+
+type ApiKey = {
+  id: string
+  name: string
+  description: string
+  hint: string
+  used_by: string[]
+  updated_at: string
+  updated_by: string
+}
+
+type App = { slug: string; name: string; connector: string }
+
+const time = new Intl.DateTimeFormat("it-IT", { timeStyle: "short" })
+const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium" })
+const CONFIRM_URL = "/api/auth/login?next=/chiavi&confirm=1"
+
+async function send(method: "PATCH" | "DELETE", path: string, body?: unknown) {
+  const response = await fetch(path, {
+    method,
+    headers: { "X-Argo-CSRF": "1", "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!response.ok) {
+    const data = await response.json().catch(() => null)
+    throw new ApiError(
+      response.status,
+      data?.detail ?? `Errore ${response.status}`
+    )
+  }
+}
+
+function useKeys() {
+  return useQuery({
+    queryKey: ["keys"],
+    queryFn: () => apiGet<ApiKey[]>("/api/keys"),
+  })
+}
+
+function useApps() {
+  return useQuery({
+    queryKey: ["applications"],
+    queryFn: () => apiGet<App[]>("/api/applications"),
+  })
+}
+
+export function KeysPage() {
+  const keys = useKeys()
+  const apps = useApps()
+  const me = useMe()
+  const until = me.data?.confirmed_until
+    ? new Date(me.data.confirmed_until)
+    : null
+  const appName = (slug: string) =>
+    apps.data?.find((a) => a.slug === slug)?.name ?? slug
+
+  return (
+    <div className="flex flex-col gap-8 px-4 py-8 md:px-12 md:py-14">
+      <div className="flex flex-col gap-2">
+        <h1 className="text-4xl font-bold tracking-[-0.03em]">Chiavi</h1>
+        <p className="max-w-[62ch] text-muted-foreground">
+          Le chiavi delle API usate dalle app interne. Stanno cifrate qui, non
+          su Dropbox: chi lascia l&apos;azienda non se le porta via. Ogni volta
+          che una chiave viene mostrata, il Registro lo annota.
+        </p>
+      </div>
+
+      <div
+        aria-live="polite"
+        className="flex flex-col gap-3 rounded-lg border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <span className="flex items-center gap-2 text-sm">
+          <LockKeyholeIcon
+            aria-hidden
+            className="size-4 text-muted-foreground"
+          />
+          {until
+            ? `Valori visibili fino alle ${time.format(until)}: puoi mostrarne quanti ne servono.`
+            : "Per vedere i valori conferma con la passkey: vale 10 minuti per tutte le chiavi."}
+        </span>
+        {!until && (
+          <a href={CONFIRM_URL} className={buttonVariants({ size: "sm" })}>
+            Conferma con passkey
+          </a>
+        )}
+      </div>
+
+      {keys.isPending ? (
+        <Skeleton className="h-40 w-full" />
+      ) : keys.isError ? (
+        <p role="alert" className="text-destructive">
+          {keys.error.message}
+        </p>
+      ) : keys.data.length === 0 ? (
+        <p className="text-muted-foreground">
+          Nessuna chiave salvata: aggiungi la prima qui sotto.
+        </p>
+      ) : (
+        <ul className="flex flex-col divide-y rounded-lg border bg-card">
+          {keys.data.map((key) => (
+            <KeyRow
+              key={key.id}
+              apiKey={key}
+              unlocked={until !== null}
+              appName={appName}
+            />
+          ))}
+        </ul>
+      )}
+
+      <NewKeyForm
+        apps={(apps.data ?? []).filter((a) => a.connector === "sso")}
+      />
+    </div>
+  )
+}
+
+function KeyRow({
+  apiKey,
+  unlocked,
+  appName,
+}: {
+  apiKey: ApiKey
+  unlocked: boolean
+  appName: (slug: string) => string
+}) {
+  const client = useQueryClient()
+  const [value, setValue] = useState<string | null>(null)
+  const [replacing, setReplacing] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const reveal = useMutation({
+    mutationFn: () =>
+      apiPost<{ value: string }>(`/api/keys/${apiKey.id}/reveal`),
+    onSuccess: (data) => setValue(data.value),
+    onError: () => client.invalidateQueries({ queryKey: ["me"] }),
+  })
+  const replace = useMutation({
+    mutationFn: (newValue: string) =>
+      send("PATCH", `/api/keys/${apiKey.id}`, { value: newValue }),
+    onSuccess: () => {
+      setReplacing(false)
+      setValue(null)
+      client.invalidateQueries({ queryKey: ["keys"] })
+    },
+  })
+  const remove = useMutation({
+    mutationFn: () => send("DELETE", `/api/keys/${apiKey.id}`),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["keys"] }),
+  })
+  const error = reveal.error ?? replace.error ?? remove.error
+
+  function submitReplace(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const next = String(
+      new FormData(event.currentTarget).get("value") ?? ""
+    ).trim()
+    if (next) replace.mutate(next)
+  }
+
+  return (
+    <li className="flex flex-col gap-3 px-4 py-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="font-medium">
+            {apiKey.name}{" "}
+            <span className="font-normal text-muted-foreground tabular-nums">
+              {apiKey.hint}
+            </span>
+          </span>
+          {apiKey.description && (
+            <span className="text-sm text-muted-foreground">
+              {apiKey.description}
+            </span>
+          )}
+          <span className="text-sm text-muted-foreground">
+            {apiKey.used_by.length > 0
+              ? `Usata da: ${apiKey.used_by.map(appName).join(", ")}`
+              : "Nessuna app indicata"}{" "}
+            · cambiata il {date.format(Date.parse(apiKey.updated_at))} da{" "}
+            {apiKey.updated_by}
+          </span>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          {value === null ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={!unlocked || reveal.isPending}
+              onClick={() => reveal.mutate()}
+            >
+              <EyeIcon aria-hidden />
+              Mostra
+            </Button>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setValue(null)}>
+              <EyeOffIcon aria-hidden />
+              Nascondi
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setReplacing(!replacing)}
+          >
+            Sostituisci
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-destructive"
+            disabled={remove.isPending}
+            onClick={() => {
+              if (window.confirm(`Eliminare la chiave «${apiKey.name}»?`))
+                remove.mutate()
+            }}
+          >
+            Elimina
+          </Button>
+        </div>
+      </div>
+      {value !== null && (
+        <div className="flex items-center gap-2">
+          <code className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-sm break-all">
+            {value}
+          </code>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`Copia la chiave ${apiKey.name}`}
+            onClick={async () => {
+              await navigator.clipboard.writeText(value)
+              setCopied(true)
+              setTimeout(() => setCopied(false), 1500)
+            }}
+          >
+            <CopyIcon aria-hidden />
+            {copied ? "Copiata" : "Copia"}
+          </Button>
+        </div>
+      )}
+      {replacing && (
+        <form
+          onSubmit={submitReplace}
+          className="flex flex-col gap-2 sm:flex-row"
+        >
+          <Input
+            name="value"
+            type="password"
+            autoComplete="off"
+            required
+            aria-label={`Nuovo valore per ${apiKey.name}`}
+            placeholder="Incolla la nuova chiave"
+          />
+          <Button type="submit" size="sm" disabled={replace.isPending}>
+            Salva
+          </Button>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error.message}
+        </p>
+      )}
+    </li>
+  )
+}
+
+function NewKeyForm({ apps }: { apps: App[] }) {
+  const client = useQueryClient()
+  const create = useMutation({
+    mutationFn: (body: unknown) => apiPost("/api/keys", body),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["keys"] }),
+  })
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    create.mutate(
+      {
+        name: String(form.get("name") ?? "").trim(),
+        value: String(form.get("value") ?? "").trim(),
+        description: String(form.get("description") ?? "").trim(),
+        used_by: form.getAll("used_by").map(String),
+      },
+      { onSuccess: () => (event.target as HTMLFormElement).reset() }
+    )
+  }
+
+  return (
+    <section
+      aria-labelledby="nuova-chiave"
+      className="flex max-w-xl flex-col gap-4"
+    >
+      <h2 id="nuova-chiave" className="text-base font-semibold">
+        Aggiungi una chiave
+      </h2>
+      <form onSubmit={submit}>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor="key-name">Nome</FieldLabel>
+            <Input
+              id="key-name"
+              name="name"
+              required
+              maxLength={100}
+              placeholder="Claude"
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="key-value">Chiave</FieldLabel>
+            <Input
+              id="key-value"
+              name="value"
+              type="password"
+              autoComplete="off"
+              required
+            />
+            <FieldDescription>
+              Salvata cifrata. Si rivede con «Mostra».
+            </FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="key-description">
+              A cosa serve (facoltativo)
+            </FieldLabel>
+            <Input id="key-description" name="description" maxLength={1000} />
+          </Field>
+          {apps.length > 0 && (
+            <fieldset className="flex flex-col gap-2">
+              <legend className="mb-2 text-sm font-medium">Usata da</legend>
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                {apps.map((app) => (
+                  <label
+                    key={app.slug}
+                    className="flex items-center gap-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      name="used_by"
+                      value={app.slug}
+                      className="size-4 accent-primary"
+                    />
+                    {app.name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          {create.error && (
+            <p role="alert" className="text-sm text-destructive">
+              {create.error.message}
+            </p>
+          )}
+          <div>
+            <Button type="submit" disabled={create.isPending}>
+              Aggiungi
+            </Button>
+          </div>
+        </FieldGroup>
+      </form>
+    </section>
+  )
+}

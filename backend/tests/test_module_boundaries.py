@@ -12,6 +12,7 @@ from pathlib import Path
 MODULES_DIR = Path(__file__).resolve().parent.parent / "app" / "modules"
 
 ALLOWED_DEPENDENCIES: dict[str, set[str]] = {
+    "apikeys": {"audit", "sessions"},
     "applications": {"audit", "sessions"},
     "audit": {"sessions"},  # solo router.py
     "connectors": {"jobs"},

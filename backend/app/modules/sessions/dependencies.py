@@ -35,3 +35,10 @@ async def require_csrf(request: Request) -> None:
     # Nessun CORS abilitato: un sito esterno non può inviare header personalizzati.
     if request.headers.get(CSRF_HEADER) != "1":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Richiesta non valida")
+
+
+async def require_confirmation(user: CurrentUser = Depends(current_user)) -> CurrentUser:
+    """Azioni delicate: serve una conferma con passkey negli ultimi minuti."""
+    if user.confirmed_until is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Conferma con la passkey per continuare")
+    return user

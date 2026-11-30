@@ -23,6 +23,9 @@ ABSOLUTE_TIMEOUT = timedelta(hours=10)  # allineato a ssoSessionMaxLifespan
 LOGIN_ATTEMPT_TTL = timedelta(minutes=30)  # come accessCodeLifespanLogin di Keycloak
 TOUCH_INTERVAL = timedelta(minutes=1)
 ROLE_RECHECK = timedelta(minutes=5)
+# Dopo una conferma con passkey le azioni delicate restano aperte per questo tempo: chi deve
+# vedere dieci chiavi conferma una volta sola.
+CONFIRMATION_WINDOW = timedelta(minutes=10)
 DASHBOARD_ROLES = frozenset({"iam-admin", "iam-owner"})
 
 
@@ -37,6 +40,14 @@ class CurrentUser:
     display_name: str
     email: str | None
     roles: frozenset[str]
+    authenticated_at: datetime | None = None
+
+    @property
+    def confirmed_until(self) -> datetime | None:
+        if self.authenticated_at is None:
+            return None
+        until = self.authenticated_at + CONFIRMATION_WINDOW
+        return until if until > datetime.now(UTC) else None
 
 
 def hash_token(token: str) -> str:
@@ -50,15 +61,24 @@ def safe_next(path: str | None) -> str:
     return path
 
 
-async def start_login(db: AsyncSession, oidc: OidcClient, next_path: str | None) -> tuple[str, str]:
-    """Restituisce (URL dell'identity provider, state da legare al browser)."""
+async def start_login(
+    db: AsyncSession, oidc: OidcClient, next_path: str | None, *, confirm: bool = False
+) -> tuple[str, str]:
+    """Restituisce (URL dell'identity provider, state da legare al browser).
+
+    `confirm`: Keycloak chiede la passkey anche se la persona è già entrata.
+    """
     now = datetime.now(UTC)
     await repository.delete_login_attempts_before(db, now - LOGIN_ATTEMPT_TTL)
     state, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
     verifier, challenge = pkce_pair()
-    url = await oidc.authorization_url(state, nonce, challenge)
+    url = await oidc.authorization_url(state, nonce, challenge, reauthenticate=confirm)
     attempt = LoginAttempt(
-        state=state, nonce=nonce, code_verifier=verifier, next_path=safe_next(next_path)
+        state=state,
+        nonce=nonce,
+        code_verifier=verifier,
+        next_path=safe_next(next_path),
+        confirm=confirm,
     )
     await repository.add(db, attempt)
     await db.commit()
@@ -102,6 +122,7 @@ async def complete_login(
         roles=sorted(roles),
         last_seen_at=now,
         expires_at=now + ABSOLUTE_TIMEOUT,
+        authenticated_at=_auth_time(id_claims, now),
     )
     await repository.add(db, user_session)
     await audit.record(
@@ -111,10 +132,17 @@ async def complete_login(
         outcome="success",
         target_type="user",
         target_id=id_claims["sub"],
-        details={"roles": sorted(roles)},
+        details={"roles": sorted(roles), "confirm": attempt.confirm},
     )
     await db.commit()
     return token, attempt.next_path
+
+
+def _auth_time(claims: dict, now: datetime) -> datetime | None:
+    """Istante dell'ultima autenticazione vera; mai nel futuro (orologi sfasati)."""
+    if not isinstance(claims.get("auth_time"), int):
+        return None
+    return min(datetime.fromtimestamp(claims["auth_time"], UTC), now)
 
 
 logger = logging.getLogger(__name__)
@@ -158,6 +186,7 @@ async def get_current(
         display_name=user_session.display_name,
         email=user_session.email,
         roles=frozenset(user_session.roles),
+        authenticated_at=user_session.authenticated_at,
     )
 
 

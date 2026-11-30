@@ -33,6 +33,7 @@ class FakeIdp:
         self.roles = ["iam-admin", "default-roles-argo"]
         self.unreachable = False
         self.token_form: dict[str, list[str]] = {}
+        self.auth_time: int | None = None  # None: claim assente
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/.well-known/openid-configuration"):
@@ -58,6 +59,8 @@ class FakeIdp:
             "name": "Mario Rossi",
             "email": "mario@example.com",
         }
+        if self.auth_time is not None:
+            id_token["auth_time"] = self.auth_time
         access = {"iss": ISSUER, "sub": "kc-sub-1", "realm_access": {"roles": self.roles}}
         return httpx.Response(
             200, json={"id_token": fake_jwt(id_token), "access_token": fake_jwt(access)}
@@ -135,6 +138,7 @@ async def test_full_login_creates_session(client, idp, session) -> None:
         "display_name": "Mario Rossi",
         "email": "mario@example.com",
         "roles": ["iam-admin"],
+        "confirmed_until": None,
     }
     actions = (await session.scalars(select(AuditEvent.action))).all()
     assert "auth.login" in actions
@@ -223,3 +227,22 @@ def test_issuer_uses_public_keycloak_url_when_set() -> None:
         keycloak_public_url="https://accesso.azienda.it",
     )
     assert public.oidc_issuer == "https://accesso.azienda.it/realms/argo"
+
+
+async def test_confirm_forces_passkey_and_opens_a_short_window(client, idp) -> None:
+    response = await client.get("/api/auth/login", params={"next": "/chiavi", "confirm": "1"})
+    query = parse_qs(urlparse(response.headers["location"]).query)
+    assert (query["max_age"], query["prompt"]) == (["0"], ["login"])
+    plain = await client.get("/api/auth/login")
+    assert "max_age" not in parse_qs(urlparse(plain.headers["location"]).query)
+
+    # Login appena fatto con la passkey: finestra aperta per 10 minuti da auth_time.
+    idp.auth_time = int(time.time()) - 60
+    await log_in(client, idp, "/chiavi")
+    until = (await client.get("/api/auth/me")).json()["confirmed_until"]
+    assert 8 * 60 < datetime.fromisoformat(until).timestamp() - time.time() <= 9 * 60 + 5
+
+    # Sessione Keycloak riusata da tempo: nessuna finestra.
+    idp.auth_time = int(time.time()) - 3600
+    await log_in(client, idp)
+    assert (await client.get("/api/auth/me")).json()["confirmed_until"] is None

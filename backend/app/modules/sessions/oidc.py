@@ -75,7 +75,9 @@ class OidcClient:
             self._metadata = response.json()
         return self._metadata
 
-    async def authorization_url(self, state: str, nonce: str, code_challenge: str) -> str:
+    async def authorization_url(
+        self, state: str, nonce: str, code_challenge: str, *, reauthenticate: bool = False
+    ) -> str:
         endpoint = (await self._get_metadata())["authorization_endpoint"]
         params = {
             "response_type": "code",
@@ -87,6 +89,8 @@ class OidcClient:
             "code_challenge": code_challenge,
             "code_challenge_method": "S256",
         }
+        if reauthenticate:  # passkey anche con una sessione Keycloak già aperta
+            params |= {"max_age": "0", "prompt": "login"}
         return f"{endpoint}?{urlencode(params)}"
 
     async def exchange_code(self, code: str, code_verifier: str) -> dict[str, Any]:

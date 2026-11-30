@@ -9,6 +9,7 @@ export type Me = {
   display_name: string
   email: string | null
   roles: Role[]
+  confirmed_until: string | null // finestra aperta da una conferma con passkey
 }
 
 export function useMe() {

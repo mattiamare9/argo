@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, func
+from sqlalchemy import Boolean, DateTime, String, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -17,6 +17,9 @@ class LoginAttempt(Base):
     nonce: Mapped[str] = mapped_column(String(64))
     code_verifier: Mapped[str] = mapped_column(String(128))
     next_path: Mapped[str] = mapped_column(String(500))
+    # Conferma con passkey per un'azione delicata (es. mostrare una chiave): Keycloak la chiede
+    # anche se c'è già una sessione attiva.
+    confirm: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -38,3 +41,6 @@ class UserSession(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Ultima verifica di ruoli e stato su Keycloak (i ruoli non restano quelli del login).
     roles_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Quando la persona si è autenticata davvero su Keycloak (auth_time): apre per qualche
+    # minuto le azioni che chiedono una conferma recente.
+    authenticated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
