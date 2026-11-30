@@ -4,7 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { CircleHelpIcon, SearchIcon } from "lucide-react"
+import { ChevronRightIcon, CircleHelpIcon, SearchIcon } from "lucide-react"
 import { useDeferredValue, useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { RoleSelect, type RoleState } from "@/features/employees/roles"
 import { apiGet, apiPost } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -39,6 +40,8 @@ type Employee = {
   created_at: string
   access: "none" | "granted" | "review"
   name_review_from: string | null
+  roles: string[]
+  role_state: RoleState
 }
 
 type EmployeePage = {
@@ -48,11 +51,11 @@ type EmployeePage = {
   page_size: number
 }
 
-// "Da invitare": attivi senza accesso, dagli ultimi arrivati (chi è appena comparso nella fonte).
+// "Da invitare": attivi senza accesso e non segnati "Nessun ruolo", dagli ultimi arrivati.
 type Filter = "all" | "invite" | "INACTIVE"
 
 const PAGE_SIZE = 25
-const TO_INVITE = "status=ACTIVE&access=none"
+const TO_INVITE = "status=ACTIVE&access=none&role_state=not_none"
 const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium" })
 
 function useEmployees(search: string, filter: Filter | null, page: number) {
@@ -65,6 +68,7 @@ function useEmployees(search: string, filter: Filter | null, page: number) {
   if (filter === "invite") {
     params.set("status", "ACTIVE")
     params.set("access", "none")
+    params.set("role_state", "not_none")
     params.set("sort", "newest")
   }
   return useQuery({
@@ -120,6 +124,12 @@ function AccessRules() {
             <strong>Nuovi dipendenti.</strong> Argo li legge da EduPLANWeb e li
             mette tra quelli da invitare, dai più recenti. Nessun account e
             nessuna email finché non li inviti.
+          </li>
+          <li>
+            <strong>Ruolo.</strong> Decide quali app interne si aprono: va
+            scelto prima dell&apos;invito. Cambiarlo aggiorna i permessi entro
+            un minuto. <em>Nessun ruolo</em> toglie la persona da quelle da
+            invitare.
           </li>
           <li>
             <strong>Invito.</strong> Crea l&apos;account e manda l&apos;email
@@ -228,6 +238,52 @@ function NameReviews() {
   )
 }
 
+/** Chi ha "Nessun ruolo": fuori dagli inviti, ma a un clic per cambiare idea. */
+function NotToInvite() {
+  const hidden = useQuery({
+    queryKey: ["employees", "not-to-invite"],
+    queryFn: () =>
+      apiGet<EmployeePage>(
+        "/api/employees?status=ACTIVE&access=none&role_state=none&page_size=100"
+      ),
+  })
+  const items = hidden.data?.items ?? []
+  if (items.length === 0) return null
+  return (
+    <details className="group rounded-lg border bg-card">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-4 py-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <ChevronRightIcon
+          aria-hidden
+          className="size-4 transition-transform group-open:rotate-90"
+        />
+        Non da invitare: {items.length}{" "}
+        {items.length === 1 ? "persona" : "persone"} con «Nessun ruolo»
+      </summary>
+      <ul className="flex flex-col border-t">
+        {items.map((e) => (
+          <li
+            key={e.id}
+            className="flex flex-col gap-2 border-b px-4 py-2 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <span className="text-sm">
+              <span className="font-medium">
+                {e.first_name} {e.last_name}
+              </span>{" "}
+              <span className="text-muted-foreground">{e.email}</span>
+            </span>
+            <RoleSelect
+              employeeId={e.employee_id}
+              name={`${e.first_name} ${e.last_name}`}
+              roles={e.roles}
+              state={e.role_state}
+            />
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
 export function EmployeesPage() {
   const [search, setSearch] = useState("")
   const [chosen, setChosen] = useState<Filter | null>(null)
@@ -249,7 +305,11 @@ export function EmployeesPage() {
     ? Math.max(1, Math.ceil(employees.data.total / PAGE_SIZE))
     : 1
   const inviting = filter === "invite"
-  const pageIds = employees.data?.items.map((e) => e.employee_id) ?? []
+  // Si invita solo chi ha un ruolo: senza, nessuna app si aprirebbe.
+  const pageIds =
+    employees.data?.items
+      .filter((e) => e.role_state === "set")
+      .map((e) => e.employee_id) ?? []
   const allOnPage =
     pageIds.length > 0 && pageIds.every((id) => selected.has(id))
 
@@ -389,6 +449,7 @@ export function EmployeesPage() {
                 <TableHead>Codice</TableHead>
                 <TableHead>Nome</TableHead>
                 <TableHead>Email</TableHead>
+                <TableHead>Ruolo</TableHead>
                 <TableHead>Stato</TableHead>
                 <TableHead>Accesso</TableHead>
                 <TableHead>{inviting ? "Arrivato il" : "Dal"}</TableHead>
@@ -404,6 +465,7 @@ export function EmployeesPage() {
                         aria-label={`Seleziona ${e.first_name} ${e.last_name}`}
                         className="size-4 accent-primary"
                         checked={selected.has(e.employee_id)}
+                        disabled={e.role_state !== "set"}
                         onChange={() => toggle(e.employee_id)}
                       />
                     </TableCell>
@@ -418,6 +480,14 @@ export function EmployeesPage() {
                     {e.email}
                   </TableCell>
                   <TableCell>
+                    <RoleSelect
+                      employeeId={e.employee_id}
+                      name={`${e.first_name} ${e.last_name}`}
+                      roles={e.roles}
+                      state={e.role_state}
+                    />
+                  </TableCell>
+                  <TableCell>
                     <span className="flex items-center gap-2">
                       <span
                         aria-hidden
@@ -430,7 +500,13 @@ export function EmployeesPage() {
                     </span>
                   </TableCell>
                   <TableCell>
-                    {e.status === "ACTIVE" && e.access === "none" ? (
+                    {e.status === "ACTIVE" &&
+                    e.access === "none" &&
+                    e.role_state !== "set" ? (
+                      <span className="text-muted-foreground">
+                        Prima il ruolo
+                      </span>
+                    ) : e.status === "ACTIVE" && e.access === "none" ? (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -463,6 +539,8 @@ export function EmployeesPage() {
           </Table>
         </div>
       )}
+
+      {inviting && <NotToInvite />}
 
       {employees.data && pages > 1 && (
         <nav

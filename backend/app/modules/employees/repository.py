@@ -1,9 +1,9 @@
 from collections.abc import Iterable
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.modules.employees.models import Employee
+from app.modules.employees.models import Employee, EmployeeRole
 
 
 async def get_by_keys(session: AsyncSession, keys: Iterable[str]) -> dict[str, Employee]:
@@ -41,8 +41,14 @@ async def page(
     limit: int,
     access: str | None = None,
     newest_first: bool = False,
+    role_state: str | None = None,
 ) -> tuple[list[Employee], int]:
     query = select(Employee)
+    has_role = exists().where(EmployeeRole.employee_id == Employee.id)
+    if role_state == "none":  # "Nessun ruolo": scelto di non invitarli
+        query = query.where(Employee.roles_chosen_at.is_not(None), ~has_role)
+    elif role_state == "not_none":
+        query = query.where(or_(Employee.roles_chosen_at.is_(None), has_role))
     if status:
         query = query.where(Employee.status == status)
     if access == "none":

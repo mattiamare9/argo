@@ -2,12 +2,26 @@
 
 import argparse
 import asyncio
+import json
+from pathlib import Path
+from typing import Any
 
 import httpx
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.config import get_settings
 from app.db.session import create_engine
+from app.modules import employees
+from app.modules.applications.schemas import ApplicationCreate, ApplicationUpdate
+from app.modules.applications.service import (
+    create as create_application,
+)
+from app.modules.applications.service import (
+    list_applications,
+)
+from app.modules.applications.service import (
+    update as update_application,
+)
 from app.modules.identity import (
     IdentityProvider,
     IdentityUser,
@@ -39,6 +53,67 @@ async def _run_create_agent(args: argparse.Namespace) -> None:
     print(f"Agent {args.name} creato. Chiave API (mostrata solo ora):\n{key}")
 
 
+async def import_access(db, settings, data: dict[str, Any]) -> list[str]:
+    """App interne con i ruoli ammessi e ruolo di ogni persona (per email). Ripetibile.
+
+    Formato: {"apps": [{"slug", "name", "url"?, "roles": [...]}], "people": {email: [ruoli]}}
+    Le app già presenti cambiano solo i ruoli; le persone non trovate sono solo segnalate.
+    """
+    report = []
+    existing = {a.slug: a for a in await list_applications(db)}
+    for app in data.get("apps", []):
+        if app["slug"] in existing:
+            await update_application(
+                db,
+                settings,
+                existing[app["slug"]].id,
+                ApplicationUpdate(roles=app["roles"]),
+                actor="cli",
+            )
+            report.append(f"app {app['slug']}: ruoli aggiornati")
+        else:
+            config = {"url": app["url"]} if app.get("url") else {}
+            await create_application(
+                db,
+                settings,
+                ApplicationCreate(
+                    slug=app["slug"],
+                    name=app["name"],
+                    connector="sso",
+                    config=config,
+                    roles=app["roles"],
+                ),
+                actor="cli",
+            )
+            report.append(f"app {app['slug']}: creata")
+    for email, roles in data.get("people", {}).items():
+        found = await employees.list_employees(db, search=email.lower(), page_size=10)
+        match = [p for p in found.items if p.email == email.lower()]
+        if not match:
+            report.append(f"persona {email}: non trovata in Argo, saltata")
+            continue
+        await employees.set_roles(db, match[0].employee_id, roles, actor="user:cli")
+        report.append(f"persona {match[0].employee_id}: {', '.join(roles) or 'nessun ruolo'}")
+    await db.commit()
+    return report
+
+
+async def _run_import_access(data: dict[str, Any]) -> None:
+    settings = get_settings()
+    engine = create_engine(settings.database_url)
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        report = await import_access(db, settings, data)
+    await engine.dispose()
+    print("\n".join(report))
+
+
+async def _run_make_admin(args: argparse.Namespace) -> None:
+    async with httpx.AsyncClient(timeout=10) as http:
+        provider = build_identity_provider(get_settings(), http)
+        await provider.grant_role(args.employee_id, "iam-admin")
+    print(f"{args.employee_id} è amministratore di Argo (vale dal prossimo accesso)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -49,11 +124,19 @@ def main() -> None:
     boot.add_argument("--last-name", required=True)
     agent = commands.add_parser("create-agent", help="crea un Sync Agent e la sua chiave API")
     agent.add_argument("--name", required=True)
+    access = commands.add_parser("import-access", help="importa app interne e ruoli da JSON")
+    access.add_argument("file")
+    admin = commands.add_parser("make-admin", help="rende amministratore un utente già invitato")
+    admin.add_argument("--employee-id", required=True)
     args = parser.parse_args()
     if args.command == "bootstrap-admin":
         asyncio.run(_run_bootstrap(args))
     elif args.command == "create-agent":
         asyncio.run(_run_create_agent(args))
+    elif args.command == "import-access":
+        asyncio.run(_run_import_access(json.loads(Path(args.file).read_text(encoding="utf-8"))))
+    elif args.command == "make-admin":
+        asyncio.run(_run_make_admin(args))
 
 
 if __name__ == "__main__":

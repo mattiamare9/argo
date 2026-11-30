@@ -62,6 +62,23 @@ class EmployeeOut(BaseModel):
     created_at: datetime
     access: Literal["none", "granted", "review"]
     name_review_from: str | None
+    roles: list[str]
+    role_state: Literal["unset", "none", "set"]
+
+
+class RoleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    slug: str
+    name: str
+
+
+class RolesIn(BaseModel):
+    """Oggi la dashboard ne manda al più uno; lista vuota = "Nessun ruolo"."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    roles: list[str]
 
 
 class EmployeePage(BaseModel):

@@ -25,6 +25,8 @@ async def test_full_lifecycle_against_keycloak(provider) -> None:
     await provider.grant_role(employee_id, "iam-owner")
     await provider.reset_credentials(employee_id)  # permesso di leggere/cancellare credenziali
     await provider.send_enrollment(employee_id)
+    await provider.set_app_groups(employee_id, {"app-test-integrazione", "app-test-due"})
+    await provider.set_app_groups(employee_id, {"app-test-integrazione"})  # gruppo già esistente
     await provider.set_enabled(employee_id, False)
     await provider.logout(employee_id)
     await provider.set_enabled(employee_id, True)

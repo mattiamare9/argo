@@ -37,5 +37,11 @@ class IdentityProvider(Protocol):
 
     async def grant_role(self, employee_id: str, role: str) -> None: ...
 
+    async def set_app_groups(self, employee_id: str, groups: set[str]) -> None:
+        """Allinea i gruppi "app-*" dell'utente a `groups` (crea i gruppi mancanti).
+
+        I gruppi con altri nomi non vengono toccati.
+        """
+
     async def current_roles(self, username: str) -> frozenset[str] | None:
         """Ruoli di realm attuali; None se l'utente non esiste o è disabilitato."""

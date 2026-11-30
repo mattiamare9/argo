@@ -13,6 +13,7 @@ from app.modules import applications, audit, employees, sessions
 from app.modules.connectors import AppAccount, build_connector
 from app.modules.identity import IdentityProvider, IdentityUser, UserNotFound
 from app.modules.jobs import Handler, ManualActionRequired
+from app.modules.provisioning.service import desired_groups
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,14 @@ def build_handlers(
         return IdentityUser(
             payload["employee_id"], payload["email"], payload["first_name"], payload["last_name"]
         )
+
+    async def sync_groups(payload: dict[str, Any]) -> None:
+        # Calcolati adesso, non all'accodamento: un retry applica sempre ruoli e matrice attuali.
+        async with sessionmaker() as db:
+            employee = await employees.get(db, payload["employee_id"])
+            apps = await applications.list_enabled(db)
+            groups = desired_groups(employee.roles if employee else [], apps)
+        await identity.set_app_groups(payload["employee_id"], set(groups))
 
     async def provision(payload: dict[str, Any]) -> None:
         user = user_of(payload)
@@ -97,6 +106,7 @@ def build_handlers(
         "identity.provision": provision,
         "identity.update_profile": update_profile,
         "identity.enable": enable,
+        "identity.sync_groups": sync_groups,
         "identity.disable": disable,
         "identity.logout": logout,
         "dashboard.revoke_sessions": revoke_dashboard,
@@ -109,7 +119,12 @@ def build_handlers(
 
 # Passi che aprono un accesso (vanno eseguiti solo se l'accesso è "vivo": attivo, invitato,
 # nessuna verifica del nome in sospeso) e passi che lo chiudono (solo se non lo è più).
-OPENS_ACCESS = {"identity.provision", "identity.update_profile", "identity.enable"}
+OPENS_ACCESS = {
+    "identity.provision",
+    "identity.update_profile",
+    "identity.enable",
+    "identity.sync_groups",
+}
 REQUIRES_STATUS = {"app.provision": "ACTIVE", "app.deprovision": "INACTIVE"}
 
 

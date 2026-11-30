@@ -9,11 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules import applications, employees, jobs
 from app.modules.employees import AppliedChange, ChangeKind
 from app.modules.jobs import Job, JobStatus
-from app.modules.provisioning.models import LifecycleRun
+from app.modules.provisioning.models import AppGroupRequest, LifecycleRun
 
 # "reactivation": solo nello storico (prima i rientri riaprivano l'accesso da soli).
 RunKind = Literal[
-    "onboarding", "offboarding", "profile_update", "suspension", "resume", "reactivation"
+    "onboarding",
+    "offboarding",
+    "profile_update",
+    "suspension",
+    "resume",
+    "access_update",
+    "reactivation",
 ]
 RunStatus = Literal["in_progress", "completed", "partial"]
 
@@ -22,14 +28,17 @@ CLOSE_ACCESS = ["identity.disable", "identity.logout", "dashboard.revoke_session
 # Passi per tipo di operazione. Ogni passo è un job indipendente: un errore su uno non
 # annulla gli altri (specifica §9.1). Le app custom, la VPN e i SaaS si aggiungono qui.
 STEPS: dict[str, list[str]] = {
-    "onboarding": ["identity.provision"],  # solo su invito del titolare
+    # Solo su invito del titolare. Passo separato per i gruppi: un suo retry non rimanda l'email.
+    "onboarding": ["identity.provision", "identity.sync_groups"],
     "profile_update": ["identity.update_profile"],
     "offboarding": CLOSE_ACCESS,  # solo per chi aveva un accesso Argo
     "suspension": CLOSE_ACCESS,  # nome cambiato: in attesa del titolare
-    "resume": ["identity.update_profile", "identity.enable"],  # era la stessa persona
+    "resume": ["identity.update_profile", "identity.enable", "identity.sync_groups"],
+    "access_update": ["identity.sync_groups"],  # ruolo o matrice cambiati
 }
 
-# Passi per ogni applicazione abilitata; il nome dell'app sta nell'etichetta del job.
+# Passi per ogni applicazione abilitata con account propri (manuale o SCIM); il nome dell'app
+# sta nell'etichetta del job. Le app interne (sso) non hanno account: contano i gruppi.
 APP_STEPS: dict[str, str] = {
     "onboarding": "app.provision",
     "offboarding": "app.deprovision",  # anche per chi non è mai stato invitato su Argo
@@ -42,7 +51,40 @@ STEP_LABELS = {
     "identity.disable": "Disattivazione account",
     "identity.logout": "Chiusura sessioni di accesso",
     "dashboard.revoke_sessions": "Chiusura sessioni dashboard Argo",
+    "identity.sync_groups": "Permessi delle app interne",
 }
+
+ADMIN_ROLE = "admin"  # vede sempre tutte le app, come nel pannello del titolare
+
+
+def app_group(app) -> str:
+    return f"app-{app.slug}"
+
+
+def allowed_apps(roles: list[str], apps: list) -> list:
+    """App interne abilitate che i ruoli aprono."""
+    mine = set(roles)
+    return [
+        a
+        for a in apps
+        if a.connector == "sso" and a.enabled and (ADMIN_ROLE in mine or mine & set(a.roles))
+    ]
+
+
+def desired_groups(roles: list[str], apps: list) -> list[str]:
+    return sorted(app_group(a) for a in allowed_apps(roles, apps))
+
+
+async def _account_apps(db: AsyncSession) -> list:
+    return [a for a in await applications.list_enabled(db) if a.connector != "sso"]
+
+
+async def _request_groups(db: AsyncSession, employee_id: str, groups: list[str]) -> None:
+    request = await db.get(AppGroupRequest, employee_id)
+    if request is None:
+        db.add(AppGroupRequest(employee_id=employee_id, groups=groups))
+    else:
+        request.groups = groups
 
 
 def run_kind(change: AppliedChange) -> RunKind | None:
@@ -61,7 +103,7 @@ async def on_changes(
 ) -> list[uuid.UUID]:
     """Crea i run e i loro job nella transazione del chiamante (nessun evento perso)."""
     run_ids = []
-    apps = await applications.list_enabled(db)
+    apps = await _account_apps(db)
     for change in changes:
         kind = run_kind(change)
         if kind is None:
@@ -74,11 +116,16 @@ async def on_changes(
 
 
 async def invite(db: AsyncSession, employee_ids: list[str], *, actor: str) -> list[uuid.UUID]:
-    """Il titolare invita: accesso concesso, account e invito passkey, account nelle app."""
-    apps = await applications.list_enabled(db)
+    """Il titolare invita: accesso concesso, account e invito passkey, account nelle app.
+
+    I gruppi delle app interne li assegna il passo "identity.sync_groups" dopo l'account.
+    """
+    apps = await _account_apps(db)
+    all_apps = await applications.list_enabled(db)
     run_ids = []
     for employee_id in employee_ids:
         employee = await employees.grant_access(db, employee_id, actor=actor)
+        await _request_groups(db, employee.employee_id, desired_groups(employee.roles, all_apps))
         run_id = await _start_run(
             db, _as_change(employee), "onboarding", STEPS["onboarding"], apps, actor
         )
@@ -95,7 +142,39 @@ async def resolve_name_review(
     )
     if not same_person:
         return None
+    all_apps = await applications.list_enabled(db)
+    await _request_groups(db, employee.employee_id, desired_groups(employee.roles, all_apps))
     return await _start_run(db, _as_change(employee), "resume", STEPS["resume"], [], actor)
+
+
+async def reconcile_app_groups(db: AsyncSession, *, triggered_by: str = "worker") -> int:
+    """Accoda l'aggiornamento dei permessi per chi ha ruoli o matrice cambiati (con commit).
+
+    Solo per chi ha l'accesso vivo: per gli altri l'account è disattivato e i gruppi si
+    riallineano quando l'accesso riprende.
+    """
+    all_apps = await applications.list_enabled(db)
+    requested = {r.employee_id: r.groups for r in await db.scalars(select(AppGroupRequest))}
+    started = 0
+    page = 1
+    while True:
+        people = await employees.list_employees(
+            db, status="ACTIVE", access="granted", page=page, page_size=employees.MAX_PAGE_SIZE
+        )
+        for person in people.items:
+            groups = desired_groups(person.roles, all_apps)
+            if requested.get(person.employee_id, []) == groups:
+                continue
+            await _request_groups(db, person.employee_id, groups)
+            change = _as_change(person)
+            await _start_run(db, change, "access_update", STEPS["access_update"], [], triggered_by)
+            started += 1
+        if page * people.page_size >= people.total:
+            break
+        page += 1
+    if started:
+        await db.commit()
+    return started
 
 
 def _as_change(employee) -> AppliedChange:
@@ -269,7 +348,8 @@ async def board(db: AsyncSession) -> list[PlateOut]:
     """
     # shortcut: una sola pagina (100 persone); paginare il quadro se l'azienda cresce oltre.
     people = await employees.list_employees(db, page_size=employees.MAX_PAGE_SIZE)
-    apps = await applications.list_enabled(db)
+    all_apps = await applications.list_enabled(db)
+    apps = [a for a in all_apps if a.connector != "sso"]
     latest: dict[str, RunStatus] = {}
     latest_app: dict[tuple[str, str], RunStatus] = {}
     for run in await list_runs(db, only_open=False, limit=1000):  # dal più recente
@@ -297,7 +377,16 @@ async def board(db: AsyncSession) -> list[PlateOut]:
                     )
                     for app in apps
                 ),
+                # App interne: una chiave per ogni app che il ruolo apre, finché l'accesso vive.
+                *(
+                    KeyOut(name=app.name, state="hung")
+                    for app in (allowed_apps(p.roles, all_apps) if _live(p) else [])
+                ),
             ],
         )
         for p in people.items
     ]
+
+
+def _live(person) -> bool:
+    return person.status == "ACTIVE" and person.access == "granted"

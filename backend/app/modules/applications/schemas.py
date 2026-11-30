@@ -4,7 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ConnectorKind = Literal["manual", "scim"]
+# sso = app fatta in casa: si entra con il login Argo, i permessi seguono i ruoli.
+ConnectorKind = Literal["manual", "scim", "sso"]
 
 
 class ApplicationCreate(BaseModel):
@@ -16,6 +17,7 @@ class ApplicationCreate(BaseModel):
     config: dict[str, Any] = Field(default_factory=dict)
     secret: str | None = Field(default=None, min_length=1)
     enabled: bool = True
+    roles: list[str] = Field(default_factory=list)  # ruoli ammessi; "admin" le vede tutte
 
 
 class ApplicationUpdate(BaseModel):
@@ -27,6 +29,7 @@ class ApplicationUpdate(BaseModel):
     config: dict[str, Any] | None = None
     enabled: bool | None = None
     secret: str | None = Field(default=None, min_length=1)
+    roles: list[str] | None = None
 
 
 class ApplicationOut(BaseModel):
@@ -39,5 +42,6 @@ class ApplicationOut(BaseModel):
     config: dict[str, Any]
     has_secret: bool
     enabled: bool
+    roles: list[str]
     created_at: datetime
     updated_at: datetime

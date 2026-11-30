@@ -6,7 +6,16 @@ from app.modules.provisioning.service import (
     invite,
     list_runs,
     on_changes,
+    reconcile_app_groups,
     resolve_name_review,
 )
 
-__all__ = ["RunOut", "build_handlers", "invite", "list_runs", "on_changes", "resolve_name_review"]
+__all__ = [
+    "RunOut",
+    "build_handlers",
+    "invite",
+    "list_runs",
+    "on_changes",
+    "reconcile_app_groups",
+    "resolve_name_review",
+]

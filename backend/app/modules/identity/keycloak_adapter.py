@@ -9,6 +9,7 @@ from app.modules.identity.ports import IdentityError, IdentityUser, UserNotFound
 
 ENROLLMENT_ACTIONS = ["webauthn-register-passwordless"]
 ENROLLMENT_LIFESPAN_SECONDS = 72 * 3600
+APP_GROUP_PREFIX = "app-"
 
 
 class KeycloakIdentityProvider:
@@ -63,6 +64,42 @@ class KeycloakIdentityProvider:
         uid = await self._require_id(employee_id)
         role_rep = (await self._request("GET", f"/roles/{role}")).json()
         await self._request("POST", f"/users/{uid}/role-mappings/realm", json=[role_rep])
+
+    async def set_app_groups(self, employee_id: str, groups: set[str]) -> None:
+        if any(not g.startswith(APP_GROUP_PREFIX) for g in groups):
+            raise ValueError(f"i gruppi gestiti iniziano con {APP_GROUP_PREFIX}")
+        uid = await self._require_id(employee_id)
+        current = {
+            g["name"]: g["id"]
+            for g in (await self._request("GET", f"/users/{uid}/groups")).json()
+            if g["name"].startswith(APP_GROUP_PREFIX)
+        }
+        for name in sorted(groups - set(current)):
+            gid = await self._group_id(name)
+            await self._request("PUT", f"/users/{uid}/groups/{gid}")
+        for name in sorted(set(current) - groups):
+            await self._request("DELETE", f"/users/{uid}/groups/{current[name]}")
+
+    async def _group_id(self, name: str) -> str:
+        """Id del gruppo di primo livello `name`, creato se manca."""
+        for _ in range(2):
+            found = (
+                await self._request("GET", "/groups", params={"search": name, "exact": "true"})
+            ).json()
+            for group in found:
+                if group["name"] == name:
+                    return group["id"]
+            response = await self._http.request(
+                "POST",
+                f"{self._admin}/groups",
+                headers={"Authorization": f"Bearer {await self._access_token()}"},
+                json={"name": name},
+            )
+            if response.status_code == 201:
+                return response.headers["Location"].rsplit("/", 1)[-1]
+            if response.status_code != 409:  # 409: creato nel frattempo, si rilegge
+                raise IdentityError(f"POST /groups: HTTP {response.status_code}")
+        raise IdentityError(f"gruppo {name} non trovato dopo la creazione")
 
     async def current_roles(self, username: str) -> frozenset[str] | None:
         user = await self._find(username)

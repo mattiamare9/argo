@@ -95,6 +95,7 @@ export type Run = {
     | "profile_update"
     | "suspension"
     | "resume"
+    | "access_update"
   status: "in_progress" | "completed" | "partial"
   triggered_by: string
   created_at: string

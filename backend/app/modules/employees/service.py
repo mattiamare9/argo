@@ -1,10 +1,11 @@
 from datetime import UTC, datetime
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.modules import audit
 from app.modules.employees import repository
-from app.modules.employees.models import Employee
+from app.modules.employees.models import Employee, EmployeeRole, Role
 from app.modules.employees.schemas import (
     AppliedChange,
     ChangeKind,
@@ -12,6 +13,7 @@ from app.modules.employees.schemas import (
     EmployeePage,
     EmployeeRecord,
     PlannedChange,
+    RoleOut,
 )
 
 MAX_PAGE_SIZE = 100
@@ -148,6 +150,8 @@ async def grant_access(session: AsyncSession, employee_id: str, *, actor: str) -
         raise AccessRefused(f"{employee_id}: non è attivo")
     if employee.access != "none":
         raise AccessRefused(f"{employee_id}: ha già un accesso")
+    if employee.role_state != "set":  # senza ruolo non si aprirebbe nessuna app
+        raise AccessRefused(f"{employee_id}: scegli prima il ruolo")
     employee.access_granted_at = datetime.now(UTC)
     await audit.record(
         session,
@@ -189,6 +193,44 @@ async def resolve_name_review(
     return employee
 
 
+async def list_roles(session: AsyncSession) -> list[RoleOut]:
+    rows = await session.scalars(select(Role).order_by(Role.position))
+    return [RoleOut.model_validate(r) for r in rows]
+
+
+class UnknownRole(ValueError):
+    pass
+
+
+async def set_roles(
+    session: AsyncSession, employee_id: str, roles: list[str], *, actor: str
+) -> Employee:
+    """Sostituisce i ruoli; lista vuota = "Nessun ruolo" (nessun commit)."""
+    employee = await get(session, employee_id)
+    if employee is None:
+        raise LookupError(employee_id)
+    wanted = set(roles)
+    known = set(await session.scalars(select(Role.slug).where(Role.slug.in_(wanted))))
+    if wanted - known:
+        raise UnknownRole(f"Ruoli sconosciuti: {', '.join(sorted(wanted - known))}")
+    before = employee.roles
+    # Tiene i legami già presenti: ricrearli violerebbe la chiave primaria al flush.
+    employee.role_links = [link for link in employee.role_links if link.role_slug in wanted] + [
+        EmployeeRole(role_slug=slug) for slug in sorted(wanted - set(before))
+    ]
+    employee.roles_chosen_at = datetime.now(UTC)
+    await audit.record(
+        session,
+        actor=actor,
+        action="employee.roles_changed",
+        outcome="success",
+        target_type="employee",
+        target_id=employee.employee_id,
+        details={"before": before, "after": sorted(wanted)},
+    )
+    return employee
+
+
 async def list_employees(
     session: AsyncSession,
     *,
@@ -196,6 +238,7 @@ async def list_employees(
     status: str | None = None,
     access: str | None = None,
     newest_first: bool = False,
+    role_state: str | None = None,
     page: int = 1,
     page_size: int = 50,
 ) -> EmployeePage:
@@ -207,6 +250,7 @@ async def list_employees(
         status=status,
         access=access,
         newest_first=newest_first,
+        role_state=role_state,
         offset=(page - 1) * page_size,
         limit=page_size,
     )

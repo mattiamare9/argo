@@ -6,7 +6,7 @@ from cryptography.fernet import Fernet
 
 from app.core import secrets
 from app.core.config import Settings
-from app.modules import jobs, provisioning
+from app.modules import employees, jobs, provisioning
 from app.modules.applications import Application
 from app.modules.employees import ChangeKind
 from tests.provisioning.test_lifecycle import FakeIdentity, SameSession, change, drain, runs, sync
@@ -104,12 +104,14 @@ async def test_onboarding_provisions_apps_and_profile_update_does_not(
 ) -> None:
     await add_apps(session)
     await add_mario(session)
+    await employees.set_roles(session, "E001", ["adempimenti"], actor="t")
     await provisioning.invite(session, ["E001"], actor="t")
     run = (await runs(session))["E001"]
     assert sorted(s.kind for s in run.steps) == [
         "app.provision",
         "app.provision",
         "identity.provision",
+        "identity.sync_groups",
     ]
     await drain(session, handlers)
     assert scim_server.users["mario@x.it"]["active"] is True
@@ -155,6 +157,7 @@ async def test_board_has_a_key_per_enabled_app(api, session, login_as, handlers)
     await add_apps(session)
     await add_mario(session)  # E001: l'unico utente che il finto SCIM conosce
     await sync(session, ("E002", "ACTIVE"), ("E003", "INACTIVE"))
+    await employees.set_roles(session, "E001", ["adempimenti"], actor="t")
     await provisioning.invite(session, ["E001"], actor="t")
     await drain(session, handlers)
     await login_as(api, "iam-owner")

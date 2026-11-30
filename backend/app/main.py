@@ -16,6 +16,7 @@ from app.db.session import create_engine
 from app.modules import jobs
 from app.modules.applications.router import router as applications_router
 from app.modules.audit.router import router as audit_router
+from app.modules.employees.router import roles_router
 from app.modules.employees.router import router as employees_router
 from app.modules.identity import build_identity_provider
 from app.modules.provisioning.router import router as provisioning_router
@@ -72,6 +73,7 @@ def create_app(settings: Settings | None = None, http: httpx.AsyncClient | None 
     app.include_router(auth_router)
     app.include_router(audit_router)
     app.include_router(employees_router)
+    app.include_router(roles_router)
     app.include_router(agent_router)
     app.include_router(dashboard_router)
     app.include_router(provisioning_router)

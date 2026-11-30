@@ -7,10 +7,13 @@ from app.modules.employees.schemas import (
     EmployeePage,
     EmployeeRecord,
     PlannedChange,
+    RoleOut,
+    RolesIn,
 )
 from app.modules.employees.service import (
     MAX_PAGE_SIZE,
     AccessRefused,
+    UnknownRole,
     apply_changes,
     count_missing,
     find_email_conflicts,
@@ -18,8 +21,10 @@ from app.modules.employees.service import (
     grant_access,
     key_of,
     list_employees,
+    list_roles,
     plan_changes,
     resolve_name_review,
+    set_roles,
 )
 
 __all__ = [
@@ -39,5 +44,10 @@ __all__ = [
     "key_of",
     "list_employees",
     "plan_changes",
+    "RoleOut",
+    "RolesIn",
+    "UnknownRole",
+    "list_roles",
     "resolve_name_review",
+    "set_roles",
 ]

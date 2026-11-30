@@ -1,10 +1,39 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, String, UniqueConstraint, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+
+class Role(Base):
+    """Ruolo aziendale (Admin, Uff. Adempimenti, Esterni...): decide quali app si aprono."""
+
+    __tablename__ = "roles"
+
+    slug: Mapped[str] = mapped_column(String(63), primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    position: Mapped[int] = mapped_column(Integer)
+
+
+class EmployeeRole(Base):
+    __tablename__ = "employee_roles"
+
+    employee_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("employees.id", ondelete="CASCADE"), primary_key=True
+    )
+    role_slug: Mapped[str] = mapped_column(
+        ForeignKey("roles.slug", ondelete="CASCADE"), primary_key=True
+    )
 
 
 class Employee(Base):
@@ -30,6 +59,23 @@ class Employee(Base):
     # Nome di chi aveva l'accesso quando la fonte ha cambiato nome: accesso sospeso finché
     # il titolare non dice se è la stessa persona (account riassegnabili, es. EduPLANWeb).
     name_review_from: Mapped[str | None] = mapped_column(String(400))
+    # NULL = ruolo da scegliere; valorizzato e senza ruoli = "Nessun ruolo" (non da invitare).
+    # Oggi uno per persona dalla dashboard, ma il modello ne ammette più di uno.
+    roles_chosen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    role_links: Mapped[list[EmployeeRole]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin"
+    )
+
+    @property
+    def roles(self) -> list[str]:
+        return sorted(link.role_slug for link in self.role_links)
+
+    @property
+    def role_state(self) -> str:
+        """unset = da scegliere; none = Nessun ruolo; set = almeno un ruolo."""
+        if self.roles_chosen_at is None:
+            return "unset"
+        return "set" if self.role_links else "none"
 
     @property
     def access(self) -> str:

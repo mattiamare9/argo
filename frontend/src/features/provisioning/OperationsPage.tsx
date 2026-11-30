@@ -22,6 +22,7 @@ const KIND: Record<Run["kind"], string> = {
   profile_update: "Aggiornamento dati",
   suspension: "Sospensione: nome cambiato",
   resume: "Ripresa accesso",
+  access_update: "Permessi app aggiornati",
 }
 
 const STATUS: Record<Run["status"], string> = {

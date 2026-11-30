@@ -18,6 +18,8 @@ class FakeKeycloak:
         self.token_requests = 0
         self.requests: list[httpx.Request] = []
         self.fail_with: int | None = None
+        self.groups: dict[str, str] = {"g-x": "altro"}  # id -> nome; "altro" non è gestito
+        self.members: dict[str, set[str]] = {}  # uid -> id gruppi
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -38,6 +40,27 @@ class FakeKeycloak:
             uid = f"id-{len(self.users)}"
             self.users[uid] = {**body, "id": uid, "username": body["username"].lower()}
             return httpx.Response(201)
+        if path == "/admin/realms/argo/groups" and request.method == "GET":
+            name = request.url.params["search"]
+            return httpx.Response(
+                200, json=[{"id": g, "name": n} for g, n in self.groups.items() if n == name]
+            )
+        if path == "/admin/realms/argo/groups":
+            gid = f"g-{len(self.groups)}"
+            self.groups[gid] = json.loads(request.content)["name"]
+            return httpx.Response(
+                201, headers={"Location": f"{BASE}/admin/realms/argo/groups/{gid}"}
+            )
+        if "/groups" in path and path.startswith(USERS.removeprefix(BASE)):
+            uid = path.split("/")[5]
+            mine = self.members.setdefault(uid, {"g-x"})
+            if request.method == "GET":
+                return httpx.Response(
+                    200, json=[{"id": g, "name": self.groups[g]} for g in sorted(mine)]
+                )
+            gid = path.rsplit("/", 1)[1]
+            (mine.add if request.method == "PUT" else mine.discard)(gid)
+            return httpx.Response(204)
         if path == "/admin/realms/argo/roles/iam-admin":
             return httpx.Response(200, json={"id": "r1", "name": "iam-admin"})
         uid = path.split("/")[5]
@@ -139,3 +162,19 @@ async def test_server_error_raises_identity_error(provider, kc) -> None:
     kc.fail_with = 503
     with pytest.raises(IdentityError):
         await provider.logout("E001")
+
+
+async def test_set_app_groups_creates_groups_and_leaves_others_alone(provider, kc) -> None:
+    await provider.ensure_user(MARIO)
+    await provider.set_app_groups("E001", {"app-banca", "app-appunti"})
+    uid = next(iter(kc.users))
+    names = lambda: {kc.groups[g] for g in kc.members[uid]}  # noqa: E731
+    assert names() == {"altro", "app-appunti", "app-banca"}
+
+    await provider.set_app_groups("E001", {"app-appunti"})
+    assert names() == {"altro", "app-appunti"}
+    assert sorted(kc.groups.values()) == ["altro", "app-appunti", "app-banca"]  # niente doppioni
+    with pytest.raises(ValueError):
+        await provider.set_app_groups("E001", {"admin"})
+    with pytest.raises(UserNotFound):
+        await provider.set_app_groups("NESSUNO", set())

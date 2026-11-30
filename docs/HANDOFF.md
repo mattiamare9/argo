@@ -43,8 +43,13 @@ poi il link in Mailpit (http://127.0.0.1:8025). Test E2E: `cd e2e && npm run pas
 2. **Fonte dipendenti EduPLANWeb**: fatta (`sync-agent/argo_agent/sources/eduplan.py`, container
    `sync-agent` sulla VPS, codici `edu-<Id>`). Accessi solo su invito del titolare
    (Dipendenti → "Da invitare"); cambio nome di chi ha accesso = sospensione + decisione.
-   Da fare: filtro interni/esterni, segnalazione in dashboard degli account esclusi,
-   eventuale tasto "Sincronizza ora".
+   Da fare: segnalazione in dashboard degli account esclusi, eventuale tasto "Sincronizza ora".
+   **Ruoli e app interne** (migrazione 0012): ruolo per persona (il modello ne ammette più di
+   uno), matrice app↔ruoli, gruppi Keycloak `app-<slug>` riallineati dal worker
+   (`provisioning.reconcile_app_groups`). Import dal vecchio pannello: `app.cli import-access`
+   (GUIDA_VPS 6.5). Prossimi: pagina Chiavi (segreti delle API, "Mostra" con conferma
+   passkey valida qualche minuto), oauth2-proxy davanti alle webapp, pev-app come pilota (PWA
+   con controllo periodico del login), modulo PowerShell `SafetiaLogin` per gli script.
 3. **VPS Aruba** (195.231.64.149): Argo in produzione su accessi.safetia.it / login.safetia.it,
    deploy automatico attivo, backup notturno, monitoraggio. Da attivare: `sync-agent`
    (`docs/GUIDA_VPS.md` 6.4) quando il titolare ha risposto sugli account anomali.

@@ -12,23 +12,28 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useMe } from "@/features/auth/api"
+import { useRoles, type Role } from "@/features/employees/roles"
 import { apiGet, apiPost, ApiError } from "@/lib/api"
 
-type Connector = "manual" | "scim"
+type Connector = "manual" | "scim" | "sso"
 
 type Application = {
   id: string
   slug: string
   name: string
   connector: Connector
-  config: { base_url?: string; notes?: string }
+  config: { base_url?: string; notes?: string; url?: string }
   has_secret: boolean
   enabled: boolean
+  roles: string[]
 }
+
+const ADMIN_ROLE = "admin" // vede sempre tutte le app interne
 
 const CONNECTOR_LABEL: Record<Connector, string> = {
   manual: "Manuale: Argo ti chiede di farlo e lo registra",
   scim: "Automatico (SCIM 2.0)",
+  sso: "App interna: si entra con il login Argo",
 }
 
 async function send(method: "PATCH" | "DELETE", path: string, body?: unknown) {
@@ -63,11 +68,18 @@ export function ApplicationsPage() {
       <div className="flex flex-col gap-2">
         <h1 className="text-4xl font-bold tracking-[-0.03em]">Applicazioni</h1>
         <p className="max-w-[60ch] text-muted-foreground">
-          Le applicazioni di cui Argo gestisce gli account. Ognuna aggiunge una
-          chiave al quadro accessi: quando un dipendente esce, Argo la chiude o
-          ti chiede di farlo.
+          Le app interne si aprono con il login Argo a chi ha un ruolo ammesso.
+          I programmi con account propri ricevono una chiave nel quadro: quando
+          un dipendente esce, Argo la chiude o ti chiede di farlo.
         </p>
       </div>
+
+      {apps.data && (
+        <RoleMatrix
+          apps={apps.data.filter((a) => a.connector === "sso")}
+          isAdmin={isAdmin}
+        />
+      )}
 
       {apps.isPending ? (
         <Skeleton className="h-40 w-full" />
@@ -75,21 +87,135 @@ export function ApplicationsPage() {
         <p role="alert" className="text-destructive">
           {apps.error.message}
         </p>
-      ) : apps.data.length === 0 ? (
-        <p className="text-muted-foreground">
-          Nessuna applicazione collegata: oggi Argo gestisce solo l'account
-          aziendale.
-        </p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg border bg-card">
-          {apps.data.map((app) => (
-            <ApplicationRow key={app.id} app={app} isAdmin={isAdmin} />
-          ))}
-        </ul>
+        <section
+          aria-labelledby="account-propri"
+          className="flex flex-col gap-3"
+        >
+          <h2 id="account-propri" className="text-base font-semibold">
+            Programmi con account propri
+          </h2>
+          {apps.data.some((a) => a.connector !== "sso") ? (
+            <ul className="flex flex-col divide-y rounded-lg border bg-card">
+              {apps.data
+                .filter((a) => a.connector !== "sso")
+                .map((app) => (
+                  <ApplicationRow key={app.id} app={app} isAdmin={isAdmin} />
+                ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">
+              Nessuno: i programmi comprati si aggiungono qui.
+            </p>
+          )}
+        </section>
       )}
 
       {isAdmin && <NewApplicationForm />}
     </div>
+  )
+}
+
+/** La matrice del pannello app: chi apre cosa. Ogni clic salva subito. */
+function RoleMatrix({
+  apps,
+  isAdmin,
+}: {
+  apps: Application[]
+  isAdmin: boolean
+}) {
+  const roles = useRoles()
+  const client = useQueryClient()
+  const save = useMutation({
+    mutationFn: ({ app, roles }: { app: Application; roles: string[] }) =>
+      send("PATCH", `/api/applications/${app.id}`, { roles }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["applications"] }),
+  })
+  const columns: Role[] = roles.data ?? []
+
+  function flip(app: Application, slug: string) {
+    const next = app.roles.includes(slug)
+      ? app.roles.filter((r) => r !== slug)
+      : [...app.roles, slug]
+    save.mutate({ app, roles: next })
+  }
+
+  return (
+    <section aria-labelledby="app-interne" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 id="app-interne" className="text-base font-semibold">
+          App interne e ruoli
+        </h2>
+        <p className="max-w-[70ch] text-sm text-muted-foreground">
+          Spunta i ruoli che possono aprire ogni app. Admin le apre tutte. I
+          permessi si aggiornano entro un minuto per chi ha già un accesso.
+        </p>
+      </div>
+      {apps.length === 0 ? (
+        <p className="text-muted-foreground">
+          Nessuna app interna: aggiungila qui sotto come «App interna».
+        </p>
+      ) : (
+        <div className="overflow-x-auto rounded-lg border bg-card">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b">
+                <th className="sticky left-0 bg-card px-3 py-2 text-left font-medium">
+                  App
+                </th>
+                {columns.map((role) => (
+                  <th
+                    key={role.slug}
+                    scope="col"
+                    className="px-2 py-2 text-center align-bottom text-xs font-medium"
+                  >
+                    {role.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {apps.map((app) => (
+                <tr key={app.id} className="border-b last:border-b-0">
+                  <th
+                    scope="row"
+                    className="sticky left-0 bg-card px-3 py-2 text-left font-medium whitespace-nowrap"
+                  >
+                    {app.name}
+                    {!app.enabled && (
+                      <span className="font-normal text-muted-foreground">
+                        {" "}
+                        · sospesa
+                      </span>
+                    )}
+                  </th>
+                  {columns.map((role) => {
+                    const admin = role.slug === ADMIN_ROLE
+                    return (
+                      <td key={role.slug} className="px-2 py-2 text-center">
+                        <input
+                          type="checkbox"
+                          className="size-4 accent-primary"
+                          aria-label={`${role.name} apre ${app.name}`}
+                          checked={admin || app.roles.includes(role.slug)}
+                          disabled={admin || !isAdmin || save.isPending}
+                          onChange={() => flip(app, role.slug)}
+                        />
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {save.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {save.error.message}
+        </p>
+      )}
+    </section>
   )
 }
 
@@ -145,7 +271,7 @@ function ApplicationRow({
 
 function NewApplicationForm() {
   const client = useQueryClient()
-  const [connector, setConnector] = useState<Connector>("manual")
+  const [connector, setConnector] = useState<Connector>("sso")
   const create = useMutation({
     mutationFn: (body: unknown) => apiPost("/api/applications", body),
     onSuccess: () => client.invalidateQueries(),
@@ -163,9 +289,13 @@ function NewApplicationForm() {
         config:
           connector === "scim"
             ? { base_url: text("base_url") }
-            : text("notes")
-              ? { notes: text("notes") }
-              : {},
+            : connector === "sso"
+              ? text("url")
+                ? { url: text("url") }
+                : {}
+              : text("notes")
+                ? { notes: text("notes") }
+                : {},
         ...(connector === "scim" && text("secret")
           ? { secret: text("secret") }
           : {}),
@@ -202,7 +332,7 @@ function NewApplicationForm() {
             </FieldDescription>
           </Field>
           <Field>
-            <FieldLabel>Come si chiudono gli account</FieldLabel>
+            <FieldLabel>Tipo</FieldLabel>
             <ToggleGroup
               aria-label="Tipo di connettore"
               variant="outline"
@@ -211,11 +341,27 @@ function NewApplicationForm() {
                 value[0] && setConnector(value[0] as Connector)
               }
             >
+              <ToggleGroupItem value="sso">App interna</ToggleGroupItem>
               <ToggleGroupItem value="manual">Manuale</ToggleGroupItem>
               <ToggleGroupItem value="scim">SCIM 2.0</ToggleGroupItem>
             </ToggleGroup>
           </Field>
-          {connector === "scim" ? (
+          {connector === "sso" ? (
+            <Field>
+              <FieldLabel htmlFor="app-link">
+                Indirizzo (facoltativo)
+              </FieldLabel>
+              <Input
+                id="app-link"
+                name="url"
+                type="url"
+                placeholder="https://sopralluogo.safetia.it"
+              />
+              <FieldDescription>
+                I ruoli ammessi si spuntano nella tabella qui sopra.
+              </FieldDescription>
+            </Field>
+          ) : connector === "scim" ? (
             <>
               <Field>
                 <FieldLabel htmlFor="app-url">Indirizzo SCIM</FieldLabel>

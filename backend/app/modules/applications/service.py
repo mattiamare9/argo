@@ -9,7 +9,7 @@ from app.core import secrets
 from app.core.config import Settings
 from app.modules import audit
 from app.modules.applications import repository
-from app.modules.applications.models import Application
+from app.modules.applications.models import Application, ApplicationRole
 from app.modules.applications.schemas import (
     ApplicationCreate,
     ApplicationOut,
@@ -30,7 +30,7 @@ class InvalidApplication(ValueError):
 
 
 # Chiavi di config ammesse per connettore (solo dati non segreti).
-CONFIG_KEYS = {"manual": {"notes"}, "scim": {"base_url"}}
+CONFIG_KEYS = {"manual": {"notes"}, "scim": {"base_url"}, "sso": {"url", "notes"}}
 
 
 def validate_config(connector: str, config: dict[str, Any]) -> None:
@@ -54,6 +54,7 @@ def to_out(app: Application) -> ApplicationOut:
         config=app.config,
         has_secret=app.secret_ciphertext is not None,
         enabled=app.enabled,
+        roles=app.roles,
         created_at=app.created_at,
         updated_at=app.updated_at,
     )
@@ -70,8 +71,24 @@ def _encrypt(settings: Settings, plaintext: str) -> str:
 
 
 def _check_secret_allowed(connector: str, secret: str | None) -> None:
-    if secret is not None and connector == "manual":
-        raise InvalidApplication("Il connettore manuale non usa segreti")
+    if secret is not None and connector in ("manual", "sso"):
+        raise InvalidApplication("Questo tipo di applicazione non usa segreti")
+
+
+def _set_roles(app: Application, roles: list[str]) -> None:
+    wanted = set(roles)
+    # Tiene i legami già presenti: ricrearli violerebbe la chiave primaria al flush.
+    app.role_links = [link for link in app.role_links if link.role_slug in wanted] + [
+        ApplicationRole(role_slug=slug) for slug in sorted(wanted - set(app.roles))
+    ]
+
+
+async def _flush_roles(db: AsyncSession) -> None:
+    try:
+        await db.flush()
+    except IntegrityError as exc:  # chiave esterna su roles.slug
+        await db.rollback()
+        raise InvalidApplication("Ruolo sconosciuto") from exc
 
 
 async def _audit(
@@ -114,20 +131,28 @@ async def create(
         config=data.config,
         enabled=data.enabled,
         secret_ciphertext=_encrypt(settings, data.secret) if data.secret else None,
+        role_links=[ApplicationRole(role_slug=slug) for slug in sorted(set(data.roles))],
     )
     db.add(app)
     try:
         await db.flush()
-    except IntegrityError as exc:  # creazione concorrente con lo stesso slug
+    except IntegrityError as exc:  # slug concorrente o ruolo sconosciuto
         await db.rollback()
-        raise ApplicationConflict(f"Esiste già un'applicazione con slug «{data.slug}»") from exc
+        if await repository.get_by_slug(db, data.slug):
+            raise ApplicationConflict(f"Esiste già un'applicazione con slug «{data.slug}»") from exc
+        raise InvalidApplication("Ruolo sconosciuto") from exc
     await db.refresh(app)
     await _audit(
         db,
         actor,
         "application.create",
         app,
-        {"connector": app.connector, "name": app.name, "has_secret": data.secret is not None},
+        {
+            "connector": app.connector,
+            "name": app.name,
+            "has_secret": data.secret is not None,
+            "roles": app.roles,
+        },
     )
     await db.commit()
     return to_out(app)
@@ -145,8 +170,8 @@ async def update(
     if app is None:
         raise ApplicationNotFound(str(application_id))
     changes = data.model_dump(exclude_unset=True)
-    if "name" in changes and data.name is None or "enabled" in changes and data.enabled is None:
-        raise InvalidApplication("name ed enabled non possono essere null")
+    if any(field in changes and changes[field] is None for field in ("name", "enabled", "roles")):
+        raise InvalidApplication("name, enabled e roles non possono essere null")
     if data.config is not None:
         validate_config(app.connector, data.config)
         # Il token non deve partire verso un indirizzo diverso da quello per cui è stato dato.
@@ -158,8 +183,12 @@ async def update(
     for field in ("name", "config", "enabled"):
         if changes.get(field) is not None:
             setattr(app, field, changes[field])
-    app.updated_at = datetime.now(UTC)
     details: dict[str, Any] = {"fields": sorted(k for k in changes if k != "secret")}
+    if data.roles is not None:
+        details["roles"] = {"before": app.roles, "after": sorted(set(data.roles))}
+        _set_roles(app, data.roles)
+        await _flush_roles(db)
+    app.updated_at = datetime.now(UTC)
     if "secret" in changes:
         details["secret"] = "set" if data.secret else "cleared"
     await _audit(db, actor, "application.update", app, details)

@@ -31,10 +31,14 @@ export async function apiGet<T>(path: string): Promise<T> {
 }
 
 /** Le richieste che modificano dati portano l'header CSRF richiesto dal backend. */
-export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
+export async function apiPost<T>(
+  path: string,
+  body?: unknown,
+  method: "POST" | "PUT" = "POST"
+): Promise<T> {
   return handle<T>(
     await fetch(path, {
-      method: "POST",
+      method,
       headers: { "X-Argo-CSRF": "1", "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     })

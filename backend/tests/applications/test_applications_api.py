@@ -134,3 +134,31 @@ async def test_changing_scim_address_drops_the_token(session, login_as) -> None:
         actor="t",
     )
     assert not moved.has_secret  # il token non viene inviato al nuovo indirizzo
+
+
+async def test_internal_app_with_roles(api, login_as) -> None:
+    await login_as(api, "iam-admin")
+    body = {
+        "slug": "sopralluogo",
+        "name": "Sopralluogo",
+        "connector": "sso",
+        "config": {"url": "https://sopralluogo.safetia.it"},
+        "roles": ["esterni", "adempimenti"],
+    }
+    created = await api.post("/api/applications", json=body, headers=CSRF)
+    assert created.status_code == 201
+    assert created.json()["roles"] == ["adempimenti", "esterni"]
+    app_id = created.json()["id"]
+
+    patched = await api.patch(
+        f"/api/applications/{app_id}", json={"roles": ["esterni", "vendite"]}, headers=CSRF
+    )
+    assert patched.json()["roles"] == ["esterni", "vendite"]
+    unknown = await api.patch(f"/api/applications/{app_id}", json={"roles": ["capo"]}, headers=CSRF)
+    assert unknown.status_code == 422
+    assert (await api.get("/api/applications")).json()[0]["roles"] == ["esterni", "vendite"]
+
+    with_secret = {**body, "slug": "altra", "secret": "x"}
+    assert (await api.post("/api/applications", json=with_secret, headers=CSRF)).status_code == 422
+    bad_role = {**body, "slug": "altra", "roles": ["capo"]}
+    assert (await api.post("/api/applications", json=bad_role, headers=CSRF)).status_code == 422

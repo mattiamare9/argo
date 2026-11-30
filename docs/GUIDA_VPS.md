@@ -245,6 +245,42 @@ Argo non può usare (senza cognome, email ripetuta…): sono da sistemare in Edu
 La lettura **non dà accessi a nessuno**: i dipendenti compaiono in Dipendenti → "Da invitare"
 e l'account con l'email per la passkey parte solo quando li selezioni e premi "Invita".
 
+### 6.5 Ruoli e app interne
+
+Ogni persona ha un **ruolo** (Admin, Amministrazione, Uff. Adempimenti, Esterni…) e ogni app
+interna ha i **ruoli ammessi**: è la matrice del vecchio pannello app, ora in Argo
+(Applicazioni → "App interne e ruoli"). Admin apre tutte le app. Si invita solo chi ha un
+ruolo; "Nessun ruolo" toglie la persona da quelle da invitare (tendina in fondo alla lista).
+
+Per Argo ogni app interna è un gruppo Keycloak `app-<identificativo>`: il worker ci mette e
+toglie le persone entro un minuto da ogni cambio di ruolo o di matrice. Le app sulla VPS
+lasciano entrare solo i membri del loro gruppo.
+
+**Importare la matrice e i ruoli del vecchio pannello** (dopo la sezione 6.4, così le persone
+esistono già in Argo). Il file `argo-accessi-import.json` contiene le email: copialo dal PC
+alla VPS, importalo e poi cancellalo.
+
+```bash
+# dal PC
+scp argo-accessi-import.json root@195.231.64.149:/root/argo/deploy/
+# sulla VPS, in /root/argo/deploy
+docker compose -f compose.prod.yaml --env-file .env.prod cp argo-accessi-import.json api:/tmp/
+docker compose -f compose.prod.yaml --env-file .env.prod exec api \
+  python -m app.cli import-access /tmp/argo-accessi-import.json
+rm argo-accessi-import.json
+```
+
+Si può ripetere: le app già presenti aggiornano solo i ruoli. Le righe `non trovata in Argo`
+sono persone non ancora lette da EduPLANWeb (account anomali): rilancialo dopo le correzioni.
+
+**Un altro amministratore della dashboard** (per esempio il titolare): prima invitalo da
+Dipendenti, poi
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod exec api \
+  python -m app.cli make-admin --employee-id edu-<Id>
+```
+
 ---
 
 ## Parte 7 – Aggiornamenti automatici da GitHub

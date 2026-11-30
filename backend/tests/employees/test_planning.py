@@ -99,6 +99,7 @@ async def test_list_search_and_pagination(session) -> None:
 async def test_list_by_access_and_newest_first(session) -> None:
     await apply(session, rec("E001"))
     await apply(session, rec("E002"), rec("E003", "INACTIVE"))
+    await employees.set_roles(session, "E001", ["adempimenti"], actor="t")
     await employees.grant_access(session, "E001", actor="t")
     to_invite = await employees.list_employees(
         session, status="ACTIVE", access="none", newest_first=True

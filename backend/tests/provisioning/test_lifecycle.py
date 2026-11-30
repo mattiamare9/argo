@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app.core.config import Settings
-from app.modules import jobs, provisioning
+from app.modules import employees, jobs, provisioning
 from app.modules.employees import AppliedChange, ChangeKind
 from app.modules.identity import IdentityError, IdentityUser, UserNotFound
 
@@ -18,6 +18,7 @@ class FakeIdentity:
         self.calls: list[tuple] = []
         self.failing: set[str] = set()
         self.users: set[str] = set()
+        self.groups: dict[str, set[str]] = {}  # fuori da `calls`: solo per i test sui ruoli
 
     def _call(self, name: str, *args) -> None:
         self.calls.append((name, *args))
@@ -44,6 +45,11 @@ class FakeIdentity:
 
     async def grant_role(self, employee_id: str, role: str) -> None:
         self._call("grant_role", employee_id, role)
+
+    async def set_app_groups(self, employee_id: str, groups: set[str]) -> None:
+        if employee_id not in self.users:
+            raise UserNotFound(employee_id)
+        self.groups[employee_id] = set(groups)
 
 
 class SameSession:
@@ -108,6 +114,14 @@ async def drain(session, handlers, now: datetime | None = None) -> None:
         pass
 
 
+async def invite(session, employee_ids: list[str], actor: str = "t", role: str = "adempimenti"):
+    """Si invita solo chi ha un ruolo: lo sceglie il titolare, qui uno qualunque."""
+    for employee_id in employee_ids:
+        if await employees.get(session, employee_id):
+            await employees.set_roles(session, employee_id, [role], actor=actor)
+    return await provisioning.invite(session, employee_ids, actor=actor)
+
+
 async def runs(session) -> dict[str, provisioning.RunOut]:
     return {r.employee_id: r for r in await provisioning.list_runs(session, only_open=False)}
 
@@ -118,7 +132,7 @@ async def test_new_active_employee_waits_for_an_invite(session, handlers, identi
     assert identity.calls == []  # la sincronizzazione registra soltanto
     assert await runs(session) == {}
 
-    await provisioning.invite(session, ["E001"], actor="user:boss")
+    await invite(session, ["E001"], actor="user:boss")
     await drain(session, handlers)
     # Ogni invito riparte da zero: niente passkey di chi usava l'account prima.
     assert identity.calls == [
@@ -134,13 +148,13 @@ async def test_invite_refused_for_inactive_or_already_invited(session) -> None:
     from app.modules.employees import AccessRefused
 
     await sync(session, ("A1", "ACTIVE"), ("I1", "INACTIVE"))
-    await provisioning.invite(session, ["A1"], actor="t")
+    await invite(session, ["A1"], actor="t")
     with pytest.raises(AccessRefused, match="già un accesso"):
-        await provisioning.invite(session, ["A1"], actor="t")
+        await invite(session, ["A1"], actor="t")
     with pytest.raises(AccessRefused, match="non è attivo"):
-        await provisioning.invite(session, ["I1"], actor="t")
+        await invite(session, ["I1"], actor="t")
     with pytest.raises(LookupError):
-        await provisioning.invite(session, ["NESSUNO"], actor="t")
+        await invite(session, ["NESSUNO"], actor="t")
 
 
 async def test_leaving_clears_access_and_returning_waits_for_a_new_invite(
@@ -149,7 +163,7 @@ async def test_leaving_clears_access_and_returning_waits_for_a_new_invite(
     from app.modules import employees
 
     await sync(session, ("E001", "ACTIVE"))
-    await provisioning.invite(session, ["E001"], actor="t")
+    await invite(session, ["E001"], actor="t")
     await sync(session, ("E001", "INACTIVE"))
     assert (await employees.get(session, "E001")).access == "none"
     await drain(session, handlers)
@@ -167,7 +181,7 @@ async def test_renamed_account_is_suspended_until_the_owner_decides(
     from app.modules import employees
 
     await sync(session, ("E001", "ACTIVE"), first="Mario")
-    await provisioning.invite(session, ["E001"], actor="t")
+    await invite(session, ["E001"], actor="t")
     await drain(session, handlers)
     identity.calls.clear()
 
@@ -197,7 +211,7 @@ async def test_renamed_account_of_another_person_goes_back_to_invite(
     from app.modules import employees
 
     await sync(session, ("E001", "ACTIVE"), first="Mario")
-    await provisioning.invite(session, ["E001"], actor="t")
+    await invite(session, ["E001"], actor="t")
     await sync(session, ("E001", "ACTIVE"), first="Luigi")
     await drain(session, handlers)
 
@@ -207,7 +221,7 @@ async def test_renamed_account_of_another_person_goes_back_to_invite(
         await provisioning.resolve_name_review(session, "E001", same_person=True, actor="t")
 
     identity.calls.clear()
-    await provisioning.invite(session, ["E001"], actor="t")
+    await invite(session, ["E001"], actor="t")
     await drain(session, handlers)
     assert ("reset_credentials", "E001") in identity.calls  # le passkey di Mario non valgono
 
@@ -216,7 +230,7 @@ async def test_name_changes_that_do_not_suspend(session, handlers) -> None:
     await sync(session, ("E001", "ACTIVE"), first="Mario")
     # Senza accesso non c'è niente da sospendere: si aggiorna e basta.
     assert (await sync(session, ("E001", "ACTIVE"), first="Luigi"))[0].kind is ChangeKind.UPDATED
-    await provisioning.invite(session, ["E001"], actor="t")
+    await invite(session, ["E001"], actor="t")
     # Maiuscole e spazi non cambiano la persona.
     applied = await sync(session, ("E001", "ACTIVE"), first="  LUIGI ")
     assert applied[0].kind is ChangeKind.UPDATED
@@ -327,6 +341,10 @@ async def test_snapshot_to_offboarding_end_to_end(api, session, login_as, identi
     await api.post("/api/v1/sync/snapshots", json=body("ACTIVE"), headers=headers)
     await login_as(api, "iam-owner")
     csrf = {"X-Argo-CSRF": "1"}
+    chosen = await api.put(
+        "/api/employees/E001/roles", json={"roles": ["adempimenti"]}, headers=csrf
+    )
+    assert chosen.json()["role_state"] == "set"
     invited = await api.post(
         "/api/provisioning/invitations", json={"employee_ids": ["E001"]}, headers=csrf
     )
@@ -373,7 +391,7 @@ async def test_manual_step_resolution_requires_role(api, session, login_as) -> N
 
 async def test_board_shows_one_key_per_employee(api, session, login_as, handlers) -> None:
     await sync(session, ("A1", "ACTIVE"), ("A2", "ACTIVE"), ("A3", "ACTIVE"), ("I1", "INACTIVE"))
-    await provisioning.invite(session, ["A1", "A2"], actor="t")
+    await invite(session, ["A1", "A2"], actor="t")
     await drain(session, handlers)
     # A2 riceve un offboarding che resta in corso: la chiave è in ambra.
     await provisioning.on_changes(
@@ -419,7 +437,7 @@ async def test_stale_job_does_not_undo_a_newer_change(session, handlers, identit
     plan = await employees.plan_changes(session, [record])
     await employees.apply_changes(session, plan, source="t", actor="t")
     identity.failing.add("send_enrollment")
-    await provisioning.invite(session, ["E777"], actor="t")
+    await invite(session, ["E777"], actor="t")
     await drain(session, handlers)  # provision fallisce: RETRYING
 
     leaving = record.model_copy(update={"status": "INACTIVE"})
