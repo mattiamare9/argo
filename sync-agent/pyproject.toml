@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Argo Sync Agent: reads the employee file and sends snapshots to the Argo backend"
 requires-python = ">=3.12"
 dependencies = [
-    "httpx==0.28.1",
+    "httpx==0.29.0",
     "openpyxl==3.1.5",
 ]
 
