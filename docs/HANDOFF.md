@@ -47,9 +47,12 @@ poi il link in Mailpit (http://127.0.0.1:8025). Test E2E: `cd e2e && npm run pas
    **Ruoli e app interne** (migrazione 0012): ruolo per persona (il modello ne ammette più di
    uno), matrice app↔ruoli, gruppi Keycloak `app-<slug>` riallineati dal worker
    (`provisioning.reconcile_app_groups`). Import dal vecchio pannello: `app.cli import-access`
-   (GUIDA_VPS 6.5). Prossimi: pagina Chiavi (segreti delle API, "Mostra" con conferma
-   passkey valida qualche minuto), oauth2-proxy davanti alle webapp, pev-app come pilota (PWA
-   con controllo periodico del login), modulo PowerShell `SafetiaLogin` per gli script.
+   (GUIDA_VPS 6.5). Fatti anche: pagina Chiavi (migrazione 0013, "Mostra" aperto 10 minuti da
+   una conferma passkey `confirm=1` → `auth_time`), portinaio oauth2-proxy `apps-login` nel
+   proxy (client `argo-apps` da `deploy/keycloak/apps-client.sh`, snippet Caddy `argo_login`,
+   verificato end-to-end in sviluppo con passkey virtuale: gruppo giusto 202, altro 403).
+   Prossimi: pev-app come pilota (PWA con controllo periodico), servizio chiavi per le app,
+   modulo PowerShell `SafetiaLogin` per gli script.
 3. **VPS Aruba** (195.231.64.149): Argo in produzione su accessi.safetia.it / login.safetia.it,
    deploy automatico attivo, backup notturno, monitoraggio. Da attivare: `sync-agent`
    (`docs/GUIDA_VPS.md` 6.4) quando il titolare ha risposto sugli account anomali.

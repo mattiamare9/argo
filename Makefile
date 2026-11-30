@@ -16,7 +16,8 @@ frontend:
 deploy-config:
 	docker compose -f deploy/compose.yaml --profile idp --profile app config --quiet
 	docker run --rm -v "$(CURDIR):/mnt" -w /mnt koalaman/shellcheck:v0.10.0 \
-		deploy/backup.sh deploy/restore.sh deploy/deploy.sh deploy/postgres/prod-init.sh
+		deploy/backup.sh deploy/restore.sh deploy/deploy.sh deploy/postgres/prod-init.sh \
+		deploy/keycloak/apps-client.sh
 
 dev-db:
 	docker compose -f deploy/compose.yaml --profile db up -d --wait

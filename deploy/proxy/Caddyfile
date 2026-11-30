@@ -3,13 +3,48 @@
 	email {$ACME_EMAIL}
 }
 
+# Login Argo davanti a un'app interna: entra solo chi è nel gruppo Keycloak indicato
+# (Argo ci mette chi ha un ruolo ammesso). Uso: import argo_login app-<identificativo>
+# L'app riceve chi è in X-Auth-Request-Email e X-Auth-Request-User.
+(argo_login) {
+	handle /oauth2/* {
+		reverse_proxy apps-login:4180
+	}
+	@app not path /oauth2/*
+	forward_auth @app apps-login:4180 {
+		uri /oauth2/auth?allowed_groups={args[0]}
+		copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Groups
+		@login status 401
+		handle_response @login {
+			redir * /oauth2/start?rd={scheme}://{host}{uri} 302
+		}
+	}
+}
+
 # Argo: header di sicurezza, dashboard e blocco di /admin restano nel Caddy di Argo.
-{$ARGO_DOMAIN}, {$ARGO_AUTH_DOMAIN} {
+# /oauth2/callback: ritorno dal login delle app interne (un solo indirizzo per tutte).
+{$ARGO_DOMAIN} {
+	handle /oauth2/* {
+		reverse_proxy apps-login:4180
+	}
+	handle {
+		reverse_proxy argo:80
+	}
+}
+
+{$ARGO_AUTH_DOMAIN} {
 	reverse_proxy argo:80
 }
 
-# Le altre app, un file ciascuna. Esempio sites/gestionale.caddy:
-#   gestionale.azienda.it {
-#   	reverse_proxy gestionale:8080
-#   }
+# Le altre app, un file ciascuna. Esempi:
+#   sites/gestionale.caddy (un container):
+#     gestionale.azienda.it {
+#     	reverse_proxy gestionale:8080
+#     }
+#   sites/piantine.caddy (app interna statica in www/piantine, solo per chi ha il ruolo):
+#     piantine.azienda.it {
+#     	import argo_login app-piantine
+#     	root * /srv/piantine
+#     	file_server
+#     }
 import sites/*.caddy

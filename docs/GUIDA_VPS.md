@@ -376,6 +376,58 @@ Entro un minuto `https://gestionale.azienda.it` funziona, con il certificato gi�
 
 I file in `sites/` restano solo sulla VPS (non vanno su GitHub): ogni server ha le sue app.
 
+### App interna con il login Argo (solo chi ha il ruolo)
+
+Davanti alle app fatte in casa c'è un **portinaio** (oauth2-proxy, container `apps-login` del
+proxy): chi apre l'app passa dal login Argo con la passkey ed entra solo se il suo ruolo è
+spuntato per quell'app in Applicazioni. L'app non va modificata: riceve chi è nell'header
+`X-Auth-Request-Email`. Chi esce o perde il ruolo resta fuori entro 5 minuti.
+
+**Una volta sola: accendere il portinaio.**
+
+```bash
+cd ~/argo/deploy
+./keycloak/apps-client.sh compose.prod.yaml .env.prod   # stampa APPS_CLIENT_SECRET=...
+openssl rand -base64 32 | tr -- '+/' '-_'                # il valore per APPS_COOKIE_SECRET
+nano proxy/.env                                          # aggiungi le 4 righe sotto
+```
+
+```
+COMPOSE_PROFILES=apps
+APPS_PARENT_DOMAIN=safetia.it
+APPS_CLIENT_SECRET=<il valore stampato dallo script>
+APPS_COOKIE_SECRET=<il valore di openssl>
+```
+
+```bash
+cd proxy && docker compose up -d && docker compose logs apps-login --tail 5
+```
+
+Nel log deve comparire `OAuthProxy configured for Keycloak OIDC Client ID: argo-apps`.
+
+**Per ogni app interna** (esempio: le piantine su `piantine.safetia.it`):
+
+1. In Argo, Applicazioni → "Aggiungi" → **App interna**, identificativo `piantine`; poi spunta
+   i ruoli ammessi nella tabella. Argo crea il gruppo `app-piantine` e ci mette le persone.
+2. DNS: record A `piantine.safetia.it` → `195.231.64.149`.
+3. I file dell'app (se è statica, come pev-app: il contenuto di `dist/`) in
+   `~/argo/deploy/proxy/www/piantine/`. Se invece è un container, come nella sezione sopra.
+4. `~/argo/deploy/proxy/sites/piantine.caddy`:
+
+```
+piantine.safetia.it {
+	import argo_login app-piantine
+	root * /srv/piantine
+	file_server
+}
+```
+
+   (per un container, al posto di `root`/`file_server`: `reverse_proxy <servizio>:<porta>`)
+
+5. `cd ~/argo/deploy/proxy && docker compose restart caddy`
+
+L'identificativo dopo `app-` deve essere lo stesso di Argo: è il nome del gruppo.
+
 ---
 
 ## Comandi utili

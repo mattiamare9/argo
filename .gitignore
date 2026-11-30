@@ -14,3 +14,5 @@ graft/
 frontend/.impeccable/review/
 frontend/.impeccable/build/
 deploy/proxy/sites/*.caddy
+deploy/proxy/www/*
+!deploy/proxy/www/.gitkeep
