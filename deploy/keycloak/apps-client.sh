@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Crea (una volta) il client Keycloak "argo-apps" usato dal portinaio delle app interne
-# (oauth2-proxy) e stampa il suo segreto. Ripetibile: se esiste già, stampa solo il segreto.
+# Crea (una volta) i client Keycloak delle app interne e stampa il segreto del portinaio.
+#  - "argo-apps": il portinaio delle webapp (oauth2-proxy), con segreto;
+#  - "argo-desktop": i programmi .exe, pubblico (un exe non sa tenere un segreto) con PKCE e
+#    ritorno su 127.0.0.1 a porta libera (RFC 8252).
+# Ripetibile: se esistono già, stampa solo il segreto.
 #   cd /root/argo/deploy && ./keycloak/apps-client.sh compose.prod.yaml .env.prod
 # Il token porta il claim "groups" (gruppi app-<slug> assegnati da Argo, senza percorso).
 set -euo pipefail
@@ -29,14 +32,28 @@ if [ -z "$id" ]; then
   echo "client argo-apps creato" >&2
 fi
 
-if ! kc get "clients/$id/protocol-mappers/models" -r argo --fields name --format csv --noquotes \
-  | tr -d '\r' | grep -qx groups; then
-  kc create "clients/$id/protocol-mappers/models" -r argo \
-    -s name=groups -s protocol=openid-connect -s protocolMapper=oidc-group-membership-mapper \
-    -s 'config."claim.name"=groups' -s 'config."full.path"=false' \
-    -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=true' \
-    -s 'config."userinfo.token.claim"=true' >/dev/null
-  echo "claim groups aggiunto" >&2
+add_groups_claim() {
+  if ! kc get "clients/$1/protocol-mappers/models" -r argo --fields name --format csv --noquotes \
+    | tr -d '\r' | grep -qx groups; then
+    kc create "clients/$1/protocol-mappers/models" -r argo \
+      -s name=groups -s protocol=openid-connect -s protocolMapper=oidc-group-membership-mapper \
+      -s 'config."claim.name"=groups' -s 'config."full.path"=false' \
+      -s 'config."id.token.claim"=true' -s 'config."access.token.claim"=true' \
+      -s 'config."userinfo.token.claim"=true' >/dev/null
+    echo "claim groups aggiunto" >&2
+  fi
+}
+add_groups_claim "$id"
+
+desktop=$(kc get clients -r argo -q clientId=argo-desktop --fields id --format csv --noquotes | tr -d '\r')
+if [ -z "$desktop" ]; then
+  desktop=$(kc create clients -r argo -i \
+    -s clientId=argo-desktop -s name="Programmi interni (.exe)" -s enabled=true \
+    -s publicClient=true -s standardFlowEnabled=true -s directAccessGrantsEnabled=false \
+    -s 'redirectUris=["http://127.0.0.1/*"]' \
+    -s 'attributes."pkce.code.challenge.method"=S256' | tr -d '\r')
+  echo "client argo-desktop creato" >&2
 fi
+add_groups_claim "$desktop"
 
 echo "APPS_CLIENT_SECRET=$(kc get "clients/$id/client-secret" -r argo --fields value --format csv --noquotes | tr -d '\r')"

@@ -386,7 +386,7 @@ spuntato per quell'app in Applicazioni. L'app non va modificata: riceve chi è n
 
 ```bash
 cd ~/argo/deploy
-./keycloak/apps-client.sh compose.prod.yaml .env.prod   # stampa APPS_CLIENT_SECRET=...
+./keycloak/apps-client.sh compose.prod.yaml .env.prod   # crea argo-apps e argo-desktop, stampa APPS_CLIENT_SECRET=...
 openssl rand -base64 32 | tr -- '+/' '-_'                # il valore per APPS_COOKIE_SECRET
 nano proxy/.env                                          # aggiungi le 4 righe sotto
 ```
@@ -426,6 +426,21 @@ segnaletica.safetia.it {
 5. `cd ~/argo/deploy/proxy && docker compose restart caddy`
 
 L'identificativo dopo `app-` deve essere lo stesso di Argo: è il nome del gruppo.
+
+### Programma .exe con il login Argo
+
+I programmi Windows fatti in casa (esempio: CatturaPagine) all'avvio aprono il browser sul login
+Argo con la passkey e partono solo se la persona è nel gruppo `app-<identificativo>`. Usano il
+client Keycloak `argo-desktop`, creato dallo stesso `apps-client.sh` della sezione sopra (basta
+averlo lanciato una volta; il portinaio non serve). Poi controllano da soli ogni 24 ore; due
+"no" di fila bloccano il programma, offline funziona fino a 7 giorni dall'ultimo controllo. Chi
+viene disattivato in Argo deve rifare il login e non ci riesce: programma fermo al primo avvio.
+
+Il codice è in `ArgoLogin.cs` + `ArgoLogin.Windows.cs` del repo CatturaPagine: per un altro
+programma si copiano i due file e in `Main` si mette `if (!ArgoLogin.Ensure("NomeApp")) return;`.
+
+**Prima di pubblicare l'exe col login**, le persone che lo usano devono avere già l'account Argo
+(invitate, con la passkey) e il ruolo spuntato per l'app: altrimenti al primo avvio restano fuori.
 
 ---
 

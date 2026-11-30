@@ -51,11 +51,16 @@ poi il link in Mailpit (http://127.0.0.1:8025). Test E2E: `cd e2e && npm run pas
    una conferma passkey `confirm=1` → `auth_time`), portinaio oauth2-proxy `apps-login` nel
    proxy (client `argo-apps` da `deploy/keycloak/apps-client.sh`, snippet Caddy `argo_login`,
    verificato end-to-end in sviluppo con passkey virtuale: gruppo giusto 202, altro 403).
-   Prossimi: pev-app come pilota (PWA con controllo periodico), servizio chiavi per le app,
-   modulo PowerShell `SafetiaLogin` per gli script.
+   pev-app (repo piantine, `main`): build `build:argo` = PWA con controllo periodico
+   (segnaletica.safetia.it). CatturaPagine (repo cattura-schermate, branch `argo-login`, non
+   ancora su `main` perché la release blocca chi non ha l'account): login Argo all'avvio con
+   client pubblico `argo-desktop` (PKCE, ritorno su 127.0.0.1, token offline cifrato DPAPI),
+   verificato contro Keycloak di sviluppo con passkey virtuale. Prossimo: servizio chiavi per
+   le app (Claude, Whisper/OpenAI, Enable Banking).
 3. **VPS Aruba** (195.231.64.149): Argo in produzione su accessi.safetia.it / login.safetia.it,
-   deploy automatico attivo, backup notturno, monitoraggio. Da attivare: `sync-agent`
-   (`docs/GUIDA_VPS.md` 6.4) quando il titolare ha risposto sugli account anomali.
+   deploy automatico attivo, backup notturno, monitoraggio. `sync-agent` attivo, matrice
+   importata (19 app, 21 persone). SSH solo con chiave (`/etc/ssh/sshd_config.d/10-argo.conf`).
+   Manca il backup fuori dalla VPS (~100 KB cifrati al giorno).
 4. **Email Microsoft 365**: app Entra ID con `SMTP.SendAsApp` (`DEPLOYMENT.md`, sezione Email).
 5. Dopo: conservazione dei log, connettori per i programmi reali, eventuale VPN.
 
