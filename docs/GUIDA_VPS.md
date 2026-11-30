@@ -291,7 +291,7 @@ Ogni notte alle 2:30 un backup cifrato. Va anche copiato **fuori** dalla VPS (pa
 definire: uno storage esterno).
 
 Monitoraggio: su un servizio gratuito di uptime (es. UptimeRobot) aggiungi
-`https://argo.azienda.it/api/health`, controllo ogni 5 minuti, avviso via email.
+`https://accessi.safetia.it/api/health`, controllo ogni 5 minuti, avviso via email.
 
 ---
 

@@ -28,7 +28,7 @@ const NAV_ITEMS = [
 export function AppLayout() {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b bg-card px-4 py-3 md:sticky md:top-0 md:h-screen md:w-58 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-6 md:border-r md:border-b-0 md:py-5">
+      <aside className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b bg-card px-4 py-3 md:sticky md:top-0 md:h-screen md:w-52 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-6 md:border-r md:border-b-0 md:py-5">
         <span className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
           <span
             aria-hidden

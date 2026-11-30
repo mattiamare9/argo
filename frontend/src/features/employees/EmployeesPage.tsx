@@ -331,8 +331,7 @@ export function EmployeesPage() {
               : `Invita ${selected.size} ${selected.size === 1 ? "persona" : "persone"}`}
           </Button>
           <p aria-live="polite" className="text-sm text-muted-foreground">
-            Dagli ultimi arrivati. Ognuno riceverà l&apos;email per creare la
-            passkey.
+            Ognuno riceverà l&apos;email per creare la passkey.
           </p>
         </div>
       )}
@@ -412,7 +411,7 @@ export function EmployeesPage() {
                   <TableCell className="tabular-nums">
                     {e.employee_id}
                   </TableCell>
-                  <TableCell className="font-medium">
+                  <TableCell className="min-w-40 font-medium whitespace-normal">
                     {e.first_name} {e.last_name}
                   </TableCell>
                   <TableCell className="text-muted-foreground">

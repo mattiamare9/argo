@@ -1,3 +1,5 @@
+import { ChevronRightIcon } from "lucide-react"
+
 import { KeySwatch, type KeyState } from "@/features/dashboard/KeySwatch"
 import type { Plate } from "@/features/dashboard/api"
 import { cn } from "@/lib/utils"
@@ -31,8 +33,12 @@ export function KeyLegend() {
   )
 }
 
-/** Il quadro accessi: una targhetta per persona, una chiave per accesso gestito da Argo. */
+/** Il quadro accessi: in vista chi ha almeno una chiave, gli altri raccolti in una tendina. */
 export function KeyBoard({ plates }: { plates: Plate[] }) {
+  const withAccess = plates.filter((p) =>
+    p.keys.some((k) => k.state !== "returned")
+  )
+  const without = plates.filter((p) => !withAccess.includes(p))
   return (
     <div className="flex flex-col gap-6 rounded-xl bg-muted p-4 shadow-(--board-recess) md:p-8">
       {plates.length === 0 ? (
@@ -44,45 +50,74 @@ export function KeyBoard({ plates }: { plates: Plate[] }) {
           </p>
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-          {plates.map((plate) => (
-            <li
-              key={plate.employee_id}
-              className={cn(
-                "flex flex-col gap-3 rounded-lg border bg-card p-3",
-                plate.keys.some((k) => k.state === "pending") &&
-                  "border-pending"
-              )}
-            >
-              <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                <data value={plate.employee_id}>{plate.employee_id}</data>
-                {plate.status === "INACTIVE" && <span>non attivo</span>}
+        <>
+          {withAccess.length > 0 ? (
+            <Plates plates={withAccess} />
+          ) : (
+            <p className="text-muted-foreground">
+              Ancora nessuno ha un accesso: invita i dipendenti dalla pagina
+              Dipendenti.
+            </p>
+          )}
+          {without.length > 0 && (
+            <details className="group">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+                <ChevronRightIcon
+                  aria-hidden
+                  className="size-4 transition-transform group-open:rotate-90"
+                />
+                Senza accessi: {without.length}{" "}
+                {without.length === 1 ? "persona" : "persone"}
+              </summary>
+              <div className="mt-4">
+                <Plates plates={without} />
               </div>
-              <span
-                className={cn(
-                  "truncate text-sm font-semibold",
-                  plate.status === "INACTIVE" && "text-muted-foreground"
-                )}
-              >
-                {plate.first_name} {plate.last_name}
-              </span>
-              <ul className="flex gap-1.5" aria-label="Accessi">
-                {plate.keys.map((key) => (
-                  <li
-                    key={key.name}
-                    title={`${key.name}: ${KEY_STATE_LABEL[key.state]}`}
-                  >
-                    <KeySwatch state={key.state} />
-                    <span className="sr-only">
-                      {key.name}: {KEY_STATE_LABEL[key.state]}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
+            </details>
+          )}
+        </>
       )}
     </div>
+  )
+}
+
+function Plates({ plates }: { plates: Plate[] }) {
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+      {plates.map((plate) => (
+        <li
+          key={plate.employee_id}
+          className={cn(
+            "flex flex-col gap-3 rounded-lg border bg-card p-3",
+            plate.keys.some((k) => k.state === "pending") && "border-pending"
+          )}
+        >
+          <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
+            <data value={plate.employee_id}>{plate.employee_id}</data>
+            {plate.status === "INACTIVE" && <span>non attivo</span>}
+          </div>
+          <span
+            className={cn(
+              "truncate text-sm font-semibold",
+              plate.status === "INACTIVE" && "text-muted-foreground"
+            )}
+          >
+            {plate.first_name} {plate.last_name}
+          </span>
+          <ul className="flex gap-1.5" aria-label="Accessi">
+            {plate.keys.map((key) => (
+              <li
+                key={key.name}
+                title={`${key.name}: ${KEY_STATE_LABEL[key.state]}`}
+              >
+                <KeySwatch state={key.state} />
+                <span className="sr-only">
+                  {key.name}: {KEY_STATE_LABEL[key.state]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
   )
 }
