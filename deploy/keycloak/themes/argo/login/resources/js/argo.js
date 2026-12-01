@@ -20,3 +20,32 @@ document.addEventListener("DOMContentLoaded", () => {
   nav.append(...links);
   select.closest(".pf-v5-c-form-control").replaceWith(nav);
 });
+
+// Prima pagina: la passkey (senza scrivere l'email) è la via principale, l'email l'alternativa.
+document.addEventListener("DOMContentLoaded", () => {
+  const passkey = document.querySelector("a#authenticateWebAuthnButton");
+  const form = document.getElementById("kc-form-login");
+  const next = document.getElementById("kc-login");
+  if (!passkey || !form || !next) return;
+  const it = (document.documentElement.lang || "it").startsWith("it");
+  const oldBox = passkey.parentElement;
+  const box = document.createElement("div");
+  box.className = "argo-passkey";
+  const or = document.createElement("p");
+  or.className = "argo-or";
+  or.textContent = it ? "oppure con l'email" : "or with your email";
+  box.append(passkey, or);
+  form.before(box);
+  if (!oldBox.textContent.trim()) oldBox.remove();
+  passkey.classList.replace("pf-m-secondary", "pf-m-primary");
+  next.classList.replace("pf-m-primary", "pf-m-secondary");
+  next.textContent = it ? "Continua" : "Continue";
+  document.getElementById("username")?.removeAttribute("autofocus");
+});
+
+// Dopo l'email la richiesta della passkey parte da sola; dopo un errore (annullata) resta il
+// bottone, per non riaprirla in loop.
+window.addEventListener("load", () => {
+  const button = document.querySelector("button#authenticateWebAuthnButton");
+  if (button && !document.querySelector(".pf-v5-c-alert.pf-m-danger")) button.click();
+});

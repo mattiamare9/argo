@@ -63,9 +63,21 @@ poi il link in Mailpit (http://127.0.0.1:8025). Test E2E: `cd e2e && npm run pas
 3. **VPS Aruba** (195.231.64.149): Argo in produzione su accessi.safetia.it / login.safetia.it,
    deploy automatico attivo, backup notturno, monitoraggio. `sync-agent` attivo, matrice
    importata (19 app, 21 persone). SSH solo con chiave (`/etc/ssh/sshd_config.d/10-argo.conf`).
-   Manca il backup fuori dalla VPS (~100 KB cifrati al giorno).
+   Manca il backup fuori dalla VPS (~100 KB cifrati al giorno). Portinaio acceso,
+   segnaletica.safetia.it (pev-app, aggiornata dal CI di piantine con una chiave rrsync limitata
+   alla sua cartella) e portale app.safetia.it online. L'account Keycloak `admin` (amministratore
+   tecnico, non è un dipendente) ha i gruppi app-* messi a mano con kcadm il 1/12: il worker non
+   lo gestisce, un'app nuova va aggiunta anche a lui.
 4. **Email Microsoft 365**: app Entra ID con `SMTP.SendAsApp` (`DEPLOYMENT.md`, sezione Email).
-5. Dopo: conservazione dei log, connettori per i programmi reali, eventuale VPN.
+5. **linkpagamenti (da fare, non ora)**: richiesta del titolare: "pagina web safetia.it da
+   richiamare per ottenere il link per i pagamenti alla banca UniCredit, che scade dopo 10 minuti
+   e va generato quando viene creato il pagamento". È l'app `linkpagamenti` della matrice (ruoli
+   Admin e Amministrazione; API indicate: Enable Banking, Odoo, EduPLANWeb documenti fiscali).
+   Prima di partire servono: documentazione e credenziali di test del POS virtuale UniCredit;
+   quale programma crea il pagamento e chiama la pagina; dove va il link (email al cliente?).
+   Probabile forma: endpoint sulla VPS dietro il portinaio o col token di ArgoLogin, che chiede
+   il link a UniCredit con la chiave salvata in Argo (ponte delle chiavi, nuovo servizio).
+6. Dopo: conservazione dei log, connettori per i programmi reali, eventuale VPN.
 
 ## Cose che non sono ovvie (lette sul campo)
 

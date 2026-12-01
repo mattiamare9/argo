@@ -107,6 +107,7 @@
   "webAuthnPolicyPasswordlessRpEntityName": "Argo",
   "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
   "webAuthnPolicyPasswordlessResidentKey": "required",
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "authenticationFlows": [
     {
       "alias": "argo browser",
