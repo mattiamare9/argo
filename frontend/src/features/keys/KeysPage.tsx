@@ -20,11 +20,25 @@ type ApiKey = {
   description: string
   hint: string
   used_by: string[]
+  provider: Provider | null
+  client_id: string | null
   updated_at: string
   updated_by: string
 }
 
 type App = { slug: string; name: string; connector: string }
+
+// Servizi che le app chiamano tramite Argo (/argo-api/<servizio>/…): la chiave resta qui.
+type Provider = "claude" | "openai" | "enablebanking"
+const PROVIDERS: Record<Provider, string> = {
+  claude: "Claude (Anthropic)",
+  openai: "OpenAI (Whisper, GPT)",
+  enablebanking: "Enable Banking",
+}
+const TEXTAREA =
+  "min-h-28 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+const SELECT =
+  "h-8 w-full rounded-lg border border-input bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 
 const time = new Intl.DateTimeFormat("it-IT", { timeStyle: "short" })
 const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium" })
@@ -188,6 +202,8 @@ function KeyRow({
             </span>
           )}
           <span className="text-sm text-muted-foreground">
+            {apiKey.provider &&
+              `Le app la usano tramite Argo: ${PROVIDERS[apiKey.provider]}${apiKey.client_id ? ` (ID ${apiKey.client_id})` : ""} · `}
             {apiKey.used_by.length > 0
               ? `Usata da: ${apiKey.used_by.map(appName).join(", ")}`
               : "Nessuna app indicata"}{" "}
@@ -235,7 +251,7 @@ function KeyRow({
       </div>
       {value !== null && (
         <div className="flex items-center gap-2">
-          <code className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-sm break-all">
+          <code className="min-w-0 flex-1 rounded-md bg-muted px-3 py-2 font-mono text-sm break-all whitespace-pre-wrap">
             {value}
           </code>
           <Button
@@ -258,14 +274,25 @@ function KeyRow({
           onSubmit={submitReplace}
           className="flex flex-col gap-2 sm:flex-row"
         >
-          <Input
-            name="value"
-            type="password"
-            autoComplete="off"
-            required
-            aria-label={`Nuovo valore per ${apiKey.name}`}
-            placeholder="Incolla la nuova chiave"
-          />
+          {apiKey.provider === "enablebanking" ? (
+            <textarea
+              name="value"
+              required
+              spellCheck={false}
+              aria-label={`Nuova chiave privata per ${apiKey.name}`}
+              placeholder="-----BEGIN PRIVATE KEY-----"
+              className={TEXTAREA}
+            />
+          ) : (
+            <Input
+              name="value"
+              type="password"
+              autoComplete="off"
+              required
+              aria-label={`Nuovo valore per ${apiKey.name}`}
+              placeholder="Incolla la nuova chiave"
+            />
+          )}
           <Button type="submit" size="sm" disabled={replace.isPending}>
             Salva
           </Button>
@@ -282,6 +309,7 @@ function KeyRow({
 
 function NewKeyForm({ apps }: { apps: App[] }) {
   const client = useQueryClient()
+  const [provider, setProvider] = useState<Provider | "">("")
   const create = useMutation({
     mutationFn: (body: unknown) => apiPost("/api/keys", body),
     onSuccess: () => client.invalidateQueries({ queryKey: ["keys"] }),
@@ -296,8 +324,15 @@ function NewKeyForm({ apps }: { apps: App[] }) {
         value: String(form.get("value") ?? "").trim(),
         description: String(form.get("description") ?? "").trim(),
         used_by: form.getAll("used_by").map(String),
+        provider: provider || null,
+        client_id: String(form.get("client_id") ?? "").trim() || null,
       },
-      { onSuccess: () => (event.target as HTMLFormElement).reset() }
+      {
+        onSuccess: () => {
+          ;(event.target as HTMLFormElement).reset()
+          setProvider("")
+        },
+      }
     )
   }
 
@@ -322,14 +357,67 @@ function NewKeyForm({ apps }: { apps: App[] }) {
             />
           </Field>
           <Field>
-            <FieldLabel htmlFor="key-value">Chiave</FieldLabel>
-            <Input
-              id="key-value"
-              name="value"
-              type="password"
-              autoComplete="off"
-              required
-            />
+            <FieldLabel htmlFor="key-provider">Servizio</FieldLabel>
+            <select
+              id="key-provider"
+              value={provider}
+              onChange={(event) =>
+                setProvider(event.target.value as Provider | "")
+              }
+              className={SELECT}
+            >
+              <option value="">Nessuno: solo da conservare</option>
+              {Object.entries(PROVIDERS).map(([slug, label]) => (
+                <option key={slug} value={slug}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <FieldDescription>
+              Con un servizio, le app spuntate sotto lo chiamano tramite Argo
+              senza mai vedere la chiave.
+            </FieldDescription>
+          </Field>
+          {provider === "enablebanking" && (
+            <Field>
+              <FieldLabel htmlFor="key-client-id">ID applicazione</FieldLabel>
+              <Input
+                id="key-client-id"
+                name="client_id"
+                required
+                maxLength={200}
+                autoComplete="off"
+              />
+              <FieldDescription>
+                Si trova nel portale di Enable Banking; è anche il nome del file
+                .pem.
+              </FieldDescription>
+            </Field>
+          )}
+          <Field>
+            <FieldLabel htmlFor="key-value">
+              {provider === "enablebanking"
+                ? "Chiave privata (.pem)"
+                : "Chiave"}
+            </FieldLabel>
+            {provider === "enablebanking" ? (
+              <textarea
+                id="key-value"
+                name="value"
+                required
+                spellCheck={false}
+                placeholder="-----BEGIN PRIVATE KEY-----"
+                className={TEXTAREA}
+              />
+            ) : (
+              <Input
+                id="key-value"
+                name="value"
+                type="password"
+                autoComplete="off"
+                required
+              />
+            )}
             <FieldDescription>
               Salvata cifrata. Si rivede con «Mostra».
             </FieldDescription>

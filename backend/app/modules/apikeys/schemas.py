@@ -1,7 +1,11 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+# Servizi raggiungibili dal ponte /api/relay/<app>/<servizio>/... (relay.py).
+Provider = Literal["claude", "openai", "enablebanking"]
 
 
 class ApiKeyIn(BaseModel):
@@ -11,6 +15,8 @@ class ApiKeyIn(BaseModel):
     value: str = Field(min_length=1, max_length=10_000)
     description: str = Field(default="", max_length=1000)
     used_by: list[str] = Field(default_factory=list)
+    provider: Provider | None = None
+    client_id: str | None = Field(default=None, max_length=200)
 
 
 class ApiKeyUpdate(BaseModel):
@@ -22,6 +28,8 @@ class ApiKeyUpdate(BaseModel):
     value: str | None = Field(default=None, min_length=1, max_length=10_000)
     description: str | None = Field(default=None, max_length=1000)
     used_by: list[str] | None = None
+    provider: Provider | None = None
+    client_id: str | None = Field(default=None, max_length=200)
 
 
 class ApiKeyOut(BaseModel):
@@ -34,5 +42,7 @@ class ApiKeyOut(BaseModel):
     description: str
     hint: str
     used_by: list[str]
+    provider: Provider | None
+    client_id: str | None
     updated_at: datetime
     updated_by: str

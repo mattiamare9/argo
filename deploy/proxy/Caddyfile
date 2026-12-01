@@ -3,20 +3,29 @@
 	email {$ACME_EMAIL}
 }
 
-# Login Argo davanti a un'app interna: entra solo chi è nel gruppo Keycloak indicato
-# (Argo ci mette chi ha un ruolo ammesso). Uso: import argo_login app-<identificativo>
+# Login Argo davanti a un'app interna: entra solo chi è nel gruppo Keycloak app-<identificativo>
+# (Argo ci mette chi ha un ruolo ammesso). Uso: import argo_login <identificativo>
 # L'app riceve chi è in X-Auth-Request-Email e X-Auth-Request-User.
+# /argo-api/<servizio>/... è il ponte verso Claude, OpenAI, Enable Banking: la chiave la mette
+# Argo, l'app chiama il suo stesso indirizzo (niente chiavi nella pagina, niente CORS).
 (argo_login) {
 	handle /oauth2/* {
 		reverse_proxy apps-login:4180
 	}
 	@app not path /oauth2/*
 	forward_auth @app apps-login:4180 {
-		uri /oauth2/auth?allowed_groups={args[0]}
-		copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Groups
+		uri /oauth2/auth?allowed_groups=app-{args[0]}
+		copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Groups X-Auth-Request-Access-Token
 		@login status 401
 		handle_response @login {
 			redir * /oauth2/start?rd={scheme}://{host}{uri} 302
+		}
+	}
+	handle_path /argo-api/* {
+		rewrite * /api/relay/{args[0]}{uri}
+		reverse_proxy argo:80 {
+			header_up Host {$ARGO_DOMAIN}
+			header_up Authorization "Bearer {http.request.header.X-Auth-Request-Access-Token}"
 		}
 	}
 }
@@ -43,7 +52,7 @@
 #     }
 #   sites/segnaletica.caddy (app interna statica in www/segnaletica, solo per chi ha il ruolo):
 #     segnaletica.azienda.it {
-#     	import argo_login app-segnaletica
+#     	import argo_login segnaletica
 #     	root * /srv/segnaletica
 #     	file_server
 #     }

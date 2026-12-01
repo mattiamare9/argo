@@ -415,7 +415,7 @@ Nel log deve comparire `OAuthProxy configured for Keycloak OIDC Client ID: argo-
 
 ```
 segnaletica.safetia.it {
-	import argo_login app-segnaletica
+	import argo_login segnaletica
 	root * /srv/segnaletica
 	file_server
 }
@@ -426,6 +426,24 @@ segnaletica.safetia.it {
 5. `cd ~/argo/deploy/proxy && docker compose restart caddy`
 
 L'identificativo dopo `app-` deve essere lo stesso di Argo: è il nome del gruppo.
+
+### Chiavi delle API per le app (Claude, OpenAI/Whisper, Enable Banking)
+
+Le app non contengono più le chiavi: chiamano Argo, che controlla chi è e aggiunge la chiave.
+
+1. In Argo → Chiavi → "Aggiungi": scegli il **Servizio** e spunta in "Usata da" le app che lo
+   usano. Per Enable Banking: ID applicazione e il contenuto del file `.pem`.
+2. Nell'app si cambia solo l'indirizzo del servizio, la chiave si toglie:
+   - **webapp dietro il portinaio** (es. sopralluogo): `https://api.anthropic.com/v1/messages`
+     diventa `/argo-api/claude/v1/messages` (stesso sito, niente chiave, niente CORS);
+     `/argo-api/openai/...` per Whisper/GPT, `/argo-api/enablebanking/...` per la banca;
+   - **programma .exe**: `https://accessi.safetia.it/api/relay/<app>/claude/v1/messages` con
+     l'intestazione `Authorization: Bearer <ArgoLogin.AccessToken("<App>")>`.
+3. Passa solo chi è nel gruppo `app-<app>` (ruolo spuntato in Applicazioni) e solo se la chiave ha
+   quell'app in "Usata da". Chi esce perde l'accesso entro 5 minuti; la chiave non si cambia.
+   Ogni chiamata è nel log dell'API (`ponte <persona> <app> ...`).
+
+Dopo aver aggiornato il proxy (`git pull` è automatico): `cd ~/argo/deploy/proxy && docker compose up -d`.
 
 ### Programma .exe con il login Argo
 

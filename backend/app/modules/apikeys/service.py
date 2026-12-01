@@ -53,18 +53,40 @@ async def _flush(db: AsyncSession, name: str) -> None:
         raise KeyConflict(f"Esiste già una chiave chiamata «{name}»") from exc
 
 
+def _check_provider(provider: str | None, client_id: str | None, value: str | None) -> None:
+    """Enable Banking firma ogni chiamata: servono l'ID applicazione e la chiave privata PEM."""
+    if provider != "enablebanking":
+        return
+    if not client_id:
+        raise KeyConflict("Per Enable Banking serve l'ID dell'applicazione")
+    if value is not None:
+        from app.modules.apikeys.relay import load_private_key
+
+        try:
+            load_private_key(value)
+        except ValueError as exc:
+            raise KeyConflict(
+                "Per Enable Banking il valore è la chiave privata (file .pem, inizia con "
+                "-----BEGIN PRIVATE KEY-----)"
+            ) from exc
+
+
 async def list_keys(db: AsyncSession) -> list[ApiKeyOut]:
     rows = await db.scalars(select(ApiKey).order_by(ApiKey.name))
     return [ApiKeyOut.model_validate(k) for k in rows]
 
 
 async def create(db: AsyncSession, settings: Settings, data: ApiKeyIn, *, actor: str) -> ApiKeyOut:
+    client_id = (data.client_id or "").strip() or None
+    _check_provider(data.provider, client_id, data.value.strip())
     key = ApiKey(
         name=data.name.strip(),
         description=data.description.strip(),
         ciphertext=_encrypt(settings, data.value.strip()),
         hint=_hint(data.value.strip()),
         used_by=sorted(set(data.used_by)),
+        provider=data.provider,
+        client_id=client_id,
         updated_by=actor,
     )
     db.add(key)
@@ -90,6 +112,11 @@ async def update(
         key.description = data.description.strip()
     if data.used_by is not None:
         key.used_by = sorted(set(data.used_by))
+    if "provider" in changes:  # None = solo archivio
+        key.provider = data.provider
+    if "client_id" in changes:
+        key.client_id = (data.client_id or "").strip() or None
+    _check_provider(key.provider, key.client_id, data.value.strip() if data.value else None)
     if data.value is not None:
         key.ciphertext = _encrypt(settings, data.value.strip())
         key.hint = _hint(data.value.strip())

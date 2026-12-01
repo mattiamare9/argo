@@ -17,6 +17,9 @@ class ApiKey(Base):
     ciphertext: Mapped[str] = mapped_column(Text)  # Fernet, chiave ARGO_SECRETS_KEY
     hint: Mapped[str] = mapped_column(String(8))  # ultimi caratteri, per riconoscerla
     used_by: Mapped[list[str]] = mapped_column(JSONB, default=list)  # slug delle app
+    # Servizio raggiungibile dalle app tramite il ponte (relay.py); None = solo archivio.
+    provider: Mapped[str | None] = mapped_column(String(20))
+    client_id: Mapped[str | None] = mapped_column(String(200))  # Enable Banking: ID applicazione
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_by: Mapped[str] = mapped_column(String(200))

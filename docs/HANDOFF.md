@@ -55,8 +55,11 @@ poi il link in Mailpit (http://127.0.0.1:8025). Test E2E: `cd e2e && npm run pas
    (segnaletica.safetia.it). CatturaPagine (repo cattura-schermate, branch `argo-login`, non
    ancora su `main` perché la release blocca chi non ha l'account): login Argo all'avvio con
    client pubblico `argo-desktop` (PKCE, ritorno su 127.0.0.1, token offline cifrato DPAPI),
-   verificato contro Keycloak di sviluppo con passkey virtuale. Prossimo: servizio chiavi per
-   le app (Claude, Whisper/OpenAI, Enable Banking).
+   verificato contro Keycloak di sviluppo con passkey virtuale. **Ponte delle chiavi**
+   (`apikeys/relay.py`, migrazione 0014): `/api/relay/<app>/<claude|openai|enablebanking>/...`,
+   token Keycloak verificato con userinfo + gruppo `app-<app>` + chiave con l'app in "Usata da";
+   le webapp ci arrivano da `/argo-api/*` del loro dominio (snippet `argo_login`, token dal
+   portinaio), gli exe con `ArgoLogin.AccessToken`. Verificato con token vero → Anthropic.
 3. **VPS Aruba** (195.231.64.149): Argo in produzione su accessi.safetia.it / login.safetia.it,
    deploy automatico attivo, backup notturno, monitoraggio. `sync-agent` attivo, matrice
    importata (19 app, 21 persone). SSH solo con chiave (`/etc/ssh/sshd_config.d/10-argo.conf`).
