@@ -45,3 +45,17 @@ class ApplicationOut(BaseModel):
     roles: list[str]
     created_at: datetime
     updated_at: datetime
+
+
+class PortalApp(BaseModel):
+    slug: str
+    name: str
+    url: str | None  # None: indirizzo non ancora impostato in Argo
+
+
+class Portal(BaseModel):
+    """Il quadro delle app di app.safetia.it: solo quelle che la persona può aprire."""
+
+    name: str
+    email: str | None
+    apps: list[PortalApp]

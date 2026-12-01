@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import secrets
 from app.core.config import Settings
 from app.modules.apikeys.models import ApiKey
+from app.modules.sessions import BearerRefused, bearer_claims
 
 logger = logging.getLogger(__name__)
 
@@ -46,24 +47,6 @@ class RelayError(Exception):
     def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
         self.status = status
-
-
-async def caller(http: httpx.AsyncClient, settings: Settings, authorization: str | None) -> dict:
-    """Chi chiama, secondo Keycloak. Il token falso, scaduto o di un account chiuso non passa."""
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise RelayError(401, "Serve il token del login Argo")
-    url = (
-        f"{settings.keycloak_url}/realms/{settings.keycloak_realm}/protocol/openid-connect/userinfo"
-    )
-    try:
-        r = await http.get(url, headers={"Authorization": authorization})
-    except httpx.HTTPError as exc:
-        raise RelayError(502, "Login Argo non raggiungibile") from exc
-    if r.status_code in (401, 403):
-        raise RelayError(401, "Token non valido o scaduto: accedi di nuovo")
-    if r.status_code != 200:
-        raise RelayError(502, "Login Argo non raggiungibile")
-    return r.json()
 
 
 async def key_for(db: AsyncSession, settings: Settings, provider: str, app: str) -> ApiKey:
@@ -128,7 +111,10 @@ async def authorize(
     """Chi chiama e con quale chiave; prima di leggere il corpo della richiesta."""
     if provider not in UPSTREAMS or not SLUG.match(app):
         raise RelayError(404, "Servizio sconosciuto")
-    user = await caller(http, settings, authorization)
+    try:
+        user = await bearer_claims(http, settings, authorization)
+    except BearerRefused as exc:
+        raise RelayError(exc.status, str(exc)) from exc
     who = user.get("email") or user.get("preferred_username") or user.get("sub")
     if f"app-{app}" not in (user.get("groups") or []):
         logger.info("ponte negato: %s non ha l'app %s", who, app)

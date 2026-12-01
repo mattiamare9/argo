@@ -19,6 +19,7 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./sites:/etc/caddy/sites:ro
       - ./www:/srv:ro  # app statiche (una cartella per app), servite da Caddy
+      - ./portal:/portal:ro  # portale delle app (snippet argo_portal)
       - caddy-data:/data
       - caddy-config:/config
     networks:

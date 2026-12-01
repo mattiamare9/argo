@@ -30,6 +30,33 @@
 	}
 }
 
+# Portale delle app (app.<dominio>): chiunque abbia l'account Argo; la pagina mostra solo le
+# app che il suo ruolo apre. Uso, in sites/app.caddy:  app.azienda.it { import argo_portal }
+(argo_portal) {
+	handle /oauth2/* {
+		reverse_proxy apps-login:4180
+	}
+	@app not path /oauth2/*
+	forward_auth @app apps-login:4180 {
+		uri /oauth2/auth
+		copy_headers X-Auth-Request-Access-Token
+		@login status 401
+		handle_response @login {
+			redir * /oauth2/start?rd={scheme}://{host}{uri} 302
+		}
+	}
+	handle /api/portal/apps {
+		reverse_proxy argo:80 {
+			header_up Host {$ARGO_DOMAIN}
+			header_up Authorization "Bearer {http.request.header.X-Auth-Request-Access-Token}"
+		}
+	}
+	handle {
+		root * /portal
+		file_server
+	}
+}
+
 # Argo: header di sicurezza, dashboard e blocco di /admin restano nel Caddy di Argo.
 # /oauth2/callback: ritorno dal login delle app interne (un solo indirizzo per tutte).
 {$ARGO_DOMAIN} {

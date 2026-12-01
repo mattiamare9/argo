@@ -9,10 +9,19 @@ from app.modules.applications.schemas import (
     ApplicationCreate,
     ApplicationOut,
     ApplicationUpdate,
+    Portal,
+    PortalApp,
 )
-from app.modules.sessions import CurrentUser, require_csrf, require_role
+from app.modules.sessions import (
+    BearerRefused,
+    CurrentUser,
+    bearer_claims,
+    require_csrf,
+    require_role,
+)
 
 router = APIRouter(prefix="/api/applications", tags=["applications"])
+portal_router = APIRouter(prefix="/api/portal", tags=["portal"])
 DASHBOARD = require_role("iam-admin", "iam-owner")
 ADMIN = require_role("iam-admin")
 
@@ -81,3 +90,28 @@ async def delete_application(
     except service.ApplicationNotFound as exc:
         raise _http_error(exc) from exc
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@portal_router.get("/apps")
+async def my_apps(request: Request, db: AsyncSession = Depends(get_db)) -> Portal:
+    """Per il portale delle app: chiamato con il token del portinaio, non col cookie di Argo."""
+    try:
+        claims = await bearer_claims(
+            request.app.state.http, request.app.state.settings, request.headers.get("authorization")
+        )
+    except BearerRefused as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
+    groups = set(claims.get("groups") or [])
+    apps = [
+        a
+        for a in await service.list_enabled(db)
+        if a.connector == "sso" and f"app-{a.slug}" in groups
+    ]
+    return Portal(
+        name=claims.get("name") or claims.get("preferred_username") or "",
+        email=claims.get("email"),
+        apps=[
+            PortalApp(slug=a.slug, name=a.name, url=(a.config or {}).get("url") or None)
+            for a in sorted(apps, key=lambda a: a.name.lower())
+        ],
+    )

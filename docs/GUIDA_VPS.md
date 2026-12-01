@@ -382,7 +382,7 @@ proxy): chi apre l'app passa dal login Argo con la passkey ed entra solo se il s
 spuntato per quell'app in Applicazioni. L'app non va modificata: riceve chi è nell'header
 `X-Auth-Request-Email`. Chi esce o perde il ruolo resta fuori entro 5 minuti.
 
-**Una volta sola: accendere il portinaio.**
+**Una volta sola: accendere il portinaio.** (Sulla VPS di Safetia è già acceso dal 1° dicembre 2026.)
 
 ```bash
 cd ~/argo/deploy
@@ -444,6 +444,20 @@ Le app non contengono più le chiavi: chiamano Argo, che controlla chi è e aggi
    Ogni chiamata è nel log dell'API (`ponte <persona> <app> ...`).
 
 Dopo aver aggiornato il proxy (`git pull` è automatico): `cd ~/argo/deploy/proxy && docker compose up -d`.
+
+### Portale delle app (app.safetia.it)
+
+Pagina con le app che il ruolo di ciascuno apre: chi entra fa il login Argo e vede solo le sue.
+La pagina è nel repository (`deploy/proxy/portal/`), il sito in `~/argo/deploy/proxy/sites/app.caddy`:
+
+```
+app.safetia.it {
+	import argo_portal
+}
+```
+
+Il collegamento di ogni app è il campo **URL** in Argo → Applicazioni; senza URL la scheda compare
+ma non si apre ("Indirizzo non ancora impostato").
 
 ### Programma .exe con il login Argo
 
