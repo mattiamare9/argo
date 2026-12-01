@@ -32,7 +32,15 @@
     .exit:hover { background: var(--danger); color: var(--card); }
     .exit:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
     main { max-width: 960px; margin: 0 auto; padding: 40px 24px 64px; }
-    h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: -0.01em; }
+    .title { display: flex; align-items: center; gap: 10px; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 30px; letter-spacing: -0.01em; }
+    .help { position: relative; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+      border: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 700; cursor: help; }
+    .help:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .tip { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%); z-index: 1; width: max-content;
+      max-width: min(280px, 80vw); padding: 6px 10px; border-radius: 6px; background: var(--fg); color: var(--bg);
+      font-size: 13px; font-weight: 400; line-height: 1.4; opacity: 0; visibility: hidden; transition: opacity .12s; pointer-events: none; }
+    .help:hover .tip, .help:focus .tip { opacity: 1; visibility: visible; }
     .lead { margin: 0 0 28px; color: var(--muted); max-width: 60ch; }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px;
       grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
@@ -59,8 +67,10 @@
       </a></div>
   </header>
   <main>
-    <h1>Le tue app</h1>
-    <p class="lead">Quelle che il tuo ruolo ti permette di aprire. Se ne manca una, chiedi a chi gestisce gli accessi.</p>
+    <div class="title">
+      <h1>Le tue app</h1>
+      <span class="help" tabindex="0" aria-label="Manca qualcosa? Chiedi a chi gestisce gli accessi.">?<span class="tip" aria-hidden="true">Manca qualcosa? Chiedi a chi gestisce gli accessi.</span></span>
+    </div>
     <div id="list" aria-live="polite"><p class="lead">Carico…</p></div>
   </main>
   <script>
