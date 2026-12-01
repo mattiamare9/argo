@@ -21,7 +21,11 @@ services:
       - ./www:/srv:ro  # app statiche (una cartella per app), servite da Caddy
       - caddy-data:/data
       - caddy-config:/config
-    networks: [proxy]
+    networks:
+      proxy:
+        # Dalla rete Docker l'IP pubblico della VPS non è raggiungibile (firewall): il portinaio
+        # trova il login (discovery OIDC, token) direttamente qui, con lo stesso certificato.
+        aliases: ["${ARGO_AUTH_DOMAIN}"]
     restart: unless-stopped
 
   # Portinaio delle app interne: login Argo (Keycloak) e controllo del gruppo app-<slug>.
