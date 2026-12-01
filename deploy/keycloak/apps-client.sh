@@ -45,6 +45,18 @@ add_groups_claim() {
 }
 add_groups_claim "$id"
 
+# Ruoli di Argo (iam-admin, iam-owner) solo nella risposta userinfo: il portale delle app mostra
+# la scheda di Argo a chi lo gestisce. Non nel token, che finisce nel cookie del portinaio.
+if ! kc get "clients/$id/protocol-mappers/models" -r argo --fields name --format csv --noquotes \
+  | tr -d '\r' | grep -qx roles; then
+  kc create "clients/$id/protocol-mappers/models" -r argo \
+    -s name=roles -s protocol=openid-connect -s protocolMapper=oidc-usermodel-realm-role-mapper \
+    -s 'config."claim.name"=roles' -s 'config.multivalued=true' -s 'config."jsonType.label"=String' \
+    -s 'config."id.token.claim"=false' -s 'config."access.token.claim"=false' \
+    -s 'config."userinfo.token.claim"=true' >/dev/null
+  echo "claim roles (solo userinfo) aggiunto" >&2
+fi
+
 desktop=$(kc get clients -r argo -q clientId=argo-desktop --fields id --format csv --noquotes | tr -d '\r')
 if [ -z "$desktop" ]; then
   desktop=$(kc create clients -r argo -i \

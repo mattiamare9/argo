@@ -11,6 +11,8 @@ def userinfo(request: httpx.Request) -> httpx.Response:
         return httpx.Response(
             200, json={"name": "Mario Rossi", "email": "m@x.it", "groups": groups}
         )
+    if request.headers.get("authorization") == "Bearer capo":
+        return httpx.Response(200, json={"name": "Capo", "groups": [], "roles": ["iam-admin"]})
     return httpx.Response(401)
 
 
@@ -39,3 +41,11 @@ async def test_portal_lists_only_my_enabled_internal_apps(api, session) -> None:
             {"slug": "segnaletica", "name": "Segnaletica", "url": "https://segnaletica.safetia.it"}
         ],
     }
+
+
+async def test_portal_shows_argo_to_whoever_manages_access(api) -> None:
+    api._transport.app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(userinfo))
+    r = await api.get("/api/portal/apps", headers={"Authorization": "Bearer capo"})
+    assert r.status_code == 200, r.text
+    (card,) = r.json()["apps"]
+    assert (card["slug"], card["url"]) == ("argo", api._transport.app.state.settings.public_url)
