@@ -74,7 +74,7 @@ body,
   content: "";
   width: 1.75rem;
   height: 1.75rem;
-  background: url("../img/argo.svg") center / contain no-repeat;
+  background: url("../img/argo.svg?v=2") center / contain no-repeat;
 }
 
 .pf-v5-c-login__main {

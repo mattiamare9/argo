@@ -14,9 +14,7 @@
   .card { max-width: 520px; margin: 0 auto; background: #fdfcff; border: 1px solid #e3dfec;
           border-top: 4px solid #6e52a3; border-radius: 10px; padding: 28px; }
   .brand { font-weight: 700; font-size: 20px; margin: 0 0 20px; }
-  .tile { display: inline-block; width: 26px; height: 26px; line-height: 26px; text-align: center;
-          border-radius: 6px; background: #6e52a3; color: #ffffff; font-size: 14px;
-          margin-right: 8px; }
+  .logo { width: 28px; height: 28px; vertical-align: middle; margin-right: 8px; border: 0; }
   a { color: #6e52a3; }
   .card a.button, .card p a { display: inline-block; background: #6e52a3; color: #ffffff;
           text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 6px; }
@@ -26,7 +24,7 @@
 <body style="background:#f6f5f9;">
 <div class="wrap" style="background:#f6f5f9;color:#1d1b26;">
   <div class="card" style="background:#fdfcff;color:#1d1b26;">
-    <p class="brand"><span class="tile">A</span>Argo</p>
+    <p class="brand"><img class="logo" src="${properties.argoLogoUrl}" width="28" height="28" alt="">Argo</p>
     <#nested>
   </div>
   <p class="foot">Email automatica di Argo, il sistema che gestisce gli accessi aziendali.</p>
