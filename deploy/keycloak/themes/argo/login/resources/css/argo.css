@@ -69,17 +69,12 @@ body,
   gap: 0.6rem;
 }
 
-/* Il marchio della dashboard: tessera lilla con la "A". */
+/* Il marchio di Argo: il tesserino col cordino (lo stesso file della dashboard). */
 #kc-header-wrapper::before {
-  content: "A";
-  display: grid;
-  place-items: center;
+  content: "";
   width: 1.75rem;
   height: 1.75rem;
-  border-radius: 0.4rem;
-  background: var(--argo-line);
-  color: var(--argo-on-line);
-  font-size: 0.9rem;
+  background: url("../img/argo.svg") center / contain no-repeat;
 }
 
 .pf-v5-c-login__main {

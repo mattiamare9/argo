@@ -1,3 +1,4 @@
+import { ArgoLogo } from "@/components/ArgoLogo"
 import { buttonVariants } from "@/components/ui/button"
 
 /** Il ritorno da Keycloak non corrisponde a un login di questo browser (pagina rimasta
@@ -6,12 +7,7 @@ export function LoginFailedPage() {
   return (
     <main className="flex min-h-screen flex-col justify-center gap-6 px-4 py-14 md:px-12">
       <span className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
-        <span
-          aria-hidden
-          className="grid size-7 place-items-center rounded-md bg-primary text-sm text-primary-foreground"
-        >
-          A
-        </span>
+        <ArgoLogo />
         Argo
       </span>
       <div className="flex max-w-[60ch] flex-col gap-3">

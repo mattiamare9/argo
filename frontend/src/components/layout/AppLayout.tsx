@@ -9,6 +9,7 @@ import {
 } from "lucide-react"
 import { NavLink, Outlet } from "react-router"
 
+import { ArgoLogo } from "@/components/ArgoLogo"
 import { UserMenu } from "@/features/auth/UserMenu"
 import { useMe } from "@/features/auth/api"
 import { cn } from "@/lib/utils"
@@ -34,12 +35,7 @@ export function AppLayout() {
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b bg-card px-4 py-3 md:sticky md:top-0 md:h-screen md:w-52 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-6 md:border-r md:border-b-0 md:py-5">
         <span className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
-          <span
-            aria-hidden
-            className="grid size-7 place-items-center rounded-md bg-primary text-sm text-primary-foreground"
-          >
-            A
-          </span>
+          <ArgoLogo />
           Argo
         </span>
         <nav
