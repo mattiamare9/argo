@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { CopyIcon, EyeIcon, EyeOffIcon, LockKeyholeIcon } from "lucide-react"
+import {
+  CircleHelpIcon,
+  CopyIcon,
+  EyeIcon,
+  EyeOffIcon,
+  LockKeyholeIcon,
+} from "lucide-react"
 import { useState, type FormEvent } from "react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -10,6 +16,18 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useMe } from "@/features/auth/api"
 import { apiGet, apiPost, ApiError } from "@/lib/api"
@@ -35,10 +53,12 @@ const PROVIDERS: Record<Provider, string> = {
   openai: "OpenAI (Whisper, GPT)",
   enablebanking: "Enable Banking",
 }
+const PROVIDER_ITEMS = [
+  { value: "", label: "Nessuno: solo da conservare" },
+  ...Object.entries(PROVIDERS).map(([value, label]) => ({ value, label })),
+]
 const TEXTAREA =
   "min-h-28 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 font-mono text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-const SELECT =
-  "h-8 w-full rounded-lg border border-input bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
 
 const time = new Intl.DateTimeFormat("it-IT", { timeStyle: "short" })
 const date = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium" })
@@ -87,11 +107,33 @@ export function KeysPage() {
     <div className="flex flex-col gap-8 px-4 py-8 md:px-12 md:py-14">
       <div className="flex flex-col gap-2">
         <h1 className="text-4xl font-bold tracking-[-0.03em]">Chiavi</h1>
-        <p className="max-w-[62ch] text-muted-foreground">
-          Le chiavi delle API usate dalle app interne. Stanno cifrate qui, non
-          su Dropbox: chi lascia l&apos;azienda non se le porta via. Ogni volta
-          che una chiave viene mostrata, il Registro lo annota.
-        </p>
+        <div className="flex items-center gap-1 text-muted-foreground">
+          <p>Le chiavi delle API usate dalle app interne.</p>
+          <Popover>
+            <PopoverTrigger
+              openOnHover
+              delay={100}
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Dove stanno le chiavi"
+                  className="text-muted-foreground"
+                />
+              }
+            >
+              <CircleHelpIcon aria-hidden />
+            </PopoverTrigger>
+            <PopoverContent
+              align="start"
+              className="w-[min(22rem,calc(100vw-2rem))] p-3 text-sm leading-relaxed"
+            >
+              Stanno cifrate qui, non su Dropbox: chi lascia l&apos;azienda non
+              se le porta via. Ogni volta che una chiave viene mostrata, il
+              Registro lo annota.
+            </PopoverContent>
+          </Popover>
+        </div>
       </div>
 
       <div
@@ -358,21 +400,24 @@ function NewKeyForm({ apps }: { apps: App[] }) {
           </Field>
           <Field>
             <FieldLabel htmlFor="key-provider">Servizio</FieldLabel>
-            <select
-              id="key-provider"
+            <Select
+              items={PROVIDER_ITEMS}
               value={provider}
-              onChange={(event) =>
-                setProvider(event.target.value as Provider | "")
+              onValueChange={(next) =>
+                setProvider((next ?? "") as Provider | "")
               }
-              className={SELECT}
             >
-              <option value="">Nessuno: solo da conservare</option>
-              {Object.entries(PROVIDERS).map(([slug, label]) => (
-                <option key={slug} value={slug}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="key-provider" className="w-full bg-card">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent alignItemWithTrigger={false}>
+                {PROVIDER_ITEMS.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <FieldDescription>
               Con un servizio, le app spuntate sotto lo chiamano tramite Argo
               senza mai vedere la chiave.

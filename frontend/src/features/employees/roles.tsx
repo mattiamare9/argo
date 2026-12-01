@@ -1,5 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { apiGet, apiPost } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
@@ -39,31 +46,36 @@ export function RoleSelect({
       ),
     onSettled: () => client.invalidateQueries({ queryKey: ["employees"] }),
   })
-  const value = state === "unset" ? "" : state === "none" ? NONE : roles[0]
+  const value = state === "unset" ? null : state === "none" ? NONE : roles[0]
+  const items = [
+    ...(all.data ?? []).map((role) => ({ value: role.slug, label: role.name })),
+    { value: NONE, label: "Nessun ruolo" },
+  ]
   return (
     <span className="flex flex-col gap-1">
-      <select
-        aria-label={`Ruolo di ${name}`}
+      <Select
+        items={items}
         value={value}
         disabled={save.isPending || !all.data}
-        onChange={(event) => save.mutate(event.target.value)}
-        className={cn(
-          "h-8 max-w-48 rounded-lg border border-input bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
-          state === "unset" && "border-pending text-pending-foreground"
-        )}
+        onValueChange={(next) => next && save.mutate(next as string)}
       >
-        {state === "unset" && (
-          <option value="" disabled>
-            Scegli il ruolo…
-          </option>
-        )}
-        {(all.data ?? []).map((role) => (
-          <option key={role.slug} value={role.slug}>
-            {role.name}
-          </option>
-        ))}
-        <option value={NONE}>Nessun ruolo</option>
-      </select>
+        <SelectTrigger
+          aria-label={`Ruolo di ${name}`}
+          className={cn(
+            "w-44 bg-card",
+            state === "unset" && "border-pending text-pending-foreground"
+          )}
+        >
+          <SelectValue placeholder="Scegli il ruolo…" />
+        </SelectTrigger>
+        <SelectContent alignItemWithTrigger={false}>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {save.isError && (
         <span role="alert" className="text-xs text-destructive">
           {save.error.message}
