@@ -106,7 +106,7 @@ components:
     size: "28px"
   key-swatch:
     backgroundColor: "{colors.line}"
-    width: "12px"
+    width: "14px"
     height: "20px"
 ---
 
@@ -128,7 +128,7 @@ Density is low and the hierarchy is carried by scale, not ornament. A single sta
 - Tinted neutrals only; lilac line hue in every gray.
 - One face (Hanken Grotesk), hierarchy by size and weight.
 - Status sentence at display scale; one per screen.
-- Key metaphor: hung, empty hook, amber.
+- Access metaphor: badge filled (active), dashed (none), amber (not completed).
 - Services as a line with stations that breaks when a station fails.
 - Flat panels; the board is the only recessed surface.
 - Light and dark themes, same roles and contrasts (every text pair ≥4.5:1).
@@ -222,7 +222,7 @@ Argo is flat. Panels separate from the page by a one-step tonal lift (Panel Whit
 
 ## Shapes
 
-Gently softened rectangles throughout: 0.4rem (`md`) for nav items, the brand tile and skeletons; 0.5rem (`lg`) for buttons; 0.7rem (`xl`) for the board well. Stations are full circles with a thick 5px ring on a Panel White core. The key is the one bespoke silhouette: a 12x20px shape with a fully rounded top and 3px bottom corners, a key tag hanging from a hook. Dashed strokes mean absence (empty hook, broken line); solid strokes and fills mean presence.
+Gently softened rectangles throughout: 0.4rem (`md`) for nav items, the brand tile and skeletons; 0.5rem (`lg`) for buttons; 0.7rem (`xl`) for the board well. Stations are full circles with a thick 5px ring on a Panel White core. The access is the one bespoke silhouette: a company badge (14x20px, clip on top, a person cut out of the lilac fill). It replaced the earlier key tag on 1 Dec 2026 because the tag did not read as a key, and a hung key at a real porter's desk means "not in use", the opposite of active. The badge is also the seed of the Argo logo. Dashed strokes mean absence (empty hook, broken line); solid strokes and fills mean presence.
 
 ## Components
 
