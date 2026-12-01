@@ -134,13 +134,37 @@
     },
     {
       "alias": "argo passkey",
-      "description": "Email, poi passkey",
+      "description": "Email o passkey dalla prima pagina; la passkey dopo l'email solo se non già usata",
       "providerId": "basic-flow",
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
         {
           "authenticator": "auth-username-form",
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "authenticatorFlow": false,
+          "userSetupAllowed": false
+        },
+        {
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "authenticatorFlow": true,
+          "flowAlias": "argo passkey se non usata",
+          "userSetupAllowed": false
+        }
+      ]
+    },
+    {
+      "alias": "argo passkey se non usata",
+      "description": "Passkey dopo l'email, solo se non già usata nella prima pagina",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-credential",
+          "authenticatorConfig": "passkey-non-usata",
           "requirement": "REQUIRED",
           "priority": 10,
           "authenticatorFlow": false,
@@ -157,5 +181,14 @@
     }
   ],
   "loginTheme": "argo",
-  "emailTheme": "argo"
+  "emailTheme": "argo",
+  "authenticatorConfig": [
+    {
+      "alias": "passkey-non-usata",
+      "config": {
+        "credentials": "webauthn-passwordless",
+        "included": "false"
+      }
+    }
+  ]
 }

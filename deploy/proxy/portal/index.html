@@ -11,12 +11,12 @@
   <style>
     :root {
       --bg: #f6f5f9; --fg: #1d1b26; --card: #fdfcff; --muted: #5f5a70; --border: #e3dfec;
-      --primary: #6e52a3; --on-primary: #fff; --tint: #ece7f5;
+      --primary: #6e52a3; --on-primary: #fff; --tint: #ece7f5; --danger: #b42318; --danger-soft: #fef3f2;
       font-family: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, sans-serif;
     }
     @media (prefers-color-scheme: dark) {
       :root { --bg: #14121a; --fg: #ebe7f3; --card: #1c1924; --muted: #a9a2bb; --border: #2a2635;
-        --primary: #a88fe3; --on-primary: #15111f; --tint: #2a2440; }
+        --primary: #a88fe3; --on-primary: #15111f; --tint: #2a2440; --danger: #f97066; --danger-soft: #2d1517; }
     }
     * { box-sizing: border-box; }
     body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.5; }
@@ -27,7 +27,10 @@
       background: var(--primary); color: var(--on-primary); font-size: 14px; }
     .who { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); min-width: 0; }
     .who b { color: var(--fg); font-weight: 600; }
-    .who a { color: var(--fg); }
+    .exit { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border: 1px solid var(--danger);
+      border-radius: 8px; background: var(--danger-soft); color: var(--danger); }
+    .exit:hover { background: var(--danger); color: var(--card); }
+    .exit:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
     main { max-width: 960px; margin: 0 auto; padding: 40px 24px 64px; }
     h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: -0.01em; }
     .lead { margin: 0 0 28px; color: var(--muted); max-width: 60ch; }
@@ -49,7 +52,11 @@
 <body>
   <header>
     <div class="brand"><span aria-hidden="true">S</span>Safetia</div>
-    <div class="who"><span id="who"></span><a id="logout" href="#">Esci</a></div>
+    <div class="who"><span id="who"></span>
+      <!-- Solo icona: aria-label per chi non vede, title per il suggerimento nativo (mai tagliato). -->
+      <a class="exit" href="/oauth2/sign_out?rd=/" aria-label="Esci" title="Esci">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H10"/></svg>
+      </a></div>
   </header>
   <main>
     <h1>Le tue app</h1>
@@ -58,10 +65,8 @@
   </main>
   <script>
     const list = document.getElementById('list');
-    const login = location.hostname.replace(/^[^.]+/, 'login');
-    // Esce dal portinaio e poi da Keycloak (che chiede conferma): altrimenti il login resta aperto.
-    document.getElementById('logout').href = '/oauth2/sign_out?rd=' +
-      encodeURIComponent(`https://${login}/realms/argo/protocol/openid-connect/logout`);
+    // "Esci": il portinaio chiude anche la sessione di Keycloak (BACKEND_LOGOUT_URL), poi si
+    // torna qui e quindi al login.
 
     function note(text) {
       list.replaceChildren(Object.assign(document.createElement('p'), { className: 'note', textContent: text }));

@@ -12,7 +12,9 @@
 	handle /oauth2/* {
 		reverse_proxy apps-login:4180
 	}
-	@app not path /oauth2/*
+	# Manifest e icone senza login: il browser li scarica senza cookie, e senza di loro
+	# Chrome non propone di installare l'app (PWA). Non contengono niente di riservato.
+	@app not path /oauth2/* /manifest.webmanifest /icon-*.png
 	forward_auth @app apps-login:4180 {
 		uri /oauth2/auth?allowed_groups=app-{args[0]}
 		copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Groups X-Auth-Request-Access-Token
@@ -77,7 +79,7 @@
 #     gestionale.azienda.it {
 #     	reverse_proxy gestionale:8080
 #     }
-#   sites/segnaletica.caddy (app interna statica in www/segnaletica, solo per chi ha il ruolo):
+#   sites/segnaletica.caddy (app interna statica in /srv/apps/segnaletica della VPS, solo per chi ha il ruolo):
 #     segnaletica.azienda.it {
 #     	import argo_login segnaletica
 #     	root * /srv/segnaletica

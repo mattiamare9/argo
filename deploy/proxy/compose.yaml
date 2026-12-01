@@ -18,7 +18,9 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./sites:/etc/caddy/sites:ro
-      - ./www:/srv:ro  # app statiche (una cartella per app), servite da Caddy
+      # App statiche, una cartella per app, fuori dal repository di Argo (la pubblica il CI di
+      # ogni app). Variabile APPS_STATIC_DIR nel .env per cambiarla.
+      - ${APPS_STATIC_DIR:-/srv/apps}:/srv:ro
       - ./portal:/portal:ro  # portale delle app (snippet argo_portal)
       - caddy-data:/data
       - caddy-config:/config
@@ -58,6 +60,8 @@ services:
       OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
       OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
       OAUTH2_PROXY_PASS_ACCESS_TOKEN: "true"  # X-Auth-Request-Access-Token per /argo-api
+      # "Esci" chiude anche la sessione di Keycloak (altrimenti si rientra senza passkey).
+      OAUTH2_PROXY_BACKEND_LOGOUT_URL: "https://${ARGO_AUTH_DOMAIN}/realms/argo/protocol/openid-connect/logout?id_token_hint={id_token}"
       OAUTH2_PROXY_REVERSE_PROXY: "true"
       OAUTH2_PROXY_TRUSTED_PROXY_IPS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16  # solo Caddy
       OAUTH2_PROXY_UPSTREAMS: static://202

@@ -410,7 +410,8 @@ Nel log deve comparire `OAuthProxy configured for Keycloak OIDC Client ID: argo-
    vecchio pannello ci sono già dall'import della 6.5); poi spunta i ruoli ammessi nella tabella. Argo crea il gruppo `app-segnaletica` e ci mette le persone.
 2. DNS: record A `segnaletica.safetia.it` → `195.231.64.149`.
 3. I file dell'app (se è statica, come pev-app: il contenuto di `dist/`) in
-   `~/argo/deploy/proxy/www/segnaletica/`. Se invece è un container, come nella sezione sopra.
+   `/srv/apps/segnaletica/` sulla VPS (fuori dal repository di Argo; meglio se la pubblica il CI
+   dell'app, come pev-app). Se invece è un container, come nella sezione sopra.
 4. `~/argo/deploy/proxy/sites/segnaletica.caddy`:
 
 ```
