@@ -2,5 +2,8 @@
      (KC_SPI_EVENTS_LISTENER__EMAIL__INCLUDE_EVENTS=UPDATE_CREDENTIAL). -->
 <#import "template.ftl" as layout>
 <@layout.emailLayout>
-${kcSanitize(msg("argoWelcomeBodyHtml", properties.argoAppsUrl))?no_esc}
+<@layout.title msg("argoWelcomeTitle")/>
+<@layout.para msg("argoWelcomeIntro")/>
+<@layout.button properties.argoAppsUrl msg("argoWelcomeButton")/>
+<@layout.note msg("argoWelcomeNotYou")/>
 </@layout.emailLayout>

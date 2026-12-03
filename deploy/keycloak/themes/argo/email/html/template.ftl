@@ -1,34 +1,62 @@
-<#-- Layout delle email di Argo (palette di frontend/DESIGN.md). Non passa da kcSanitize. -->
+<#-- Layout delle email di Argo (palette di frontend/DESIGN.md). Tabelle e stili in linea:
+     Outlook e Gmail ignorano buona parte del CSS in <style>. Non passa da kcSanitize. -->
+<#assign font = "'Hanken Grotesk','Segoe UI',Helvetica,Arial,sans-serif">
 <#macro emailLayout>
 <html lang="${locale.language}" dir="${(ltr)?then('ltr','rtl')}">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <#-- Solo chiaro: i client in modalità scura altrimenti scuriscono il fondo e non il testo. -->
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light only">
 <style>
   :root { color-scheme: light only; }
-  body { margin: 0; padding: 0; background: #f6f5f9; }
-  .wrap { padding: 32px 16px; font-family: "Hanken Grotesk", "Segoe UI", Arial, sans-serif;
-          color: #1d1b26; font-size: 16px; line-height: 1.5; }
-  .card { max-width: 520px; margin: 0 auto; background: #fdfcff; border: 1px solid #e3dfec;
-          border-top: 4px solid #6e52a3; border-radius: 10px; padding: 28px; }
-  .brand { font-weight: 700; font-size: 20px; margin: 0 0 20px; }
-  .logo { width: 28px; height: 28px; vertical-align: middle; margin-right: 8px; border: 0; }
+  body { margin: 0; padding: 0; }
   a { color: #6e52a3; }
-  .card a.button, .card p a { display: inline-block; background: #6e52a3; color: #ffffff;
-          text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 6px; }
-  .foot { max-width: 520px; margin: 16px auto 0; color: #5f5a70; font-size: 13px; }
+  @media (max-width: 600px) { .card { padding: 28px 22px !important; } }
 </style>
 </head>
-<body style="background:#f6f5f9;">
-<div class="wrap" style="background:#f6f5f9;color:#1d1b26;">
-  <div class="card" style="background:#fdfcff;color:#1d1b26;">
-    <p class="brand"><img class="logo" src="${properties.argoLogoUrl}" width="28" height="28" alt="">Argo</p>
-    <#nested>
-  </div>
-  <p class="foot">Email automatica di Argo, il sistema che gestisce gli accessi aziendali.</p>
-</div>
+<body style="margin:0;padding:0;background:#f6f5f9;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f6f5f9;">
+  <tr><td align="center" style="padding:32px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+      <tr><td style="padding:0 4px 20px;">
+        <img src="${properties.companyLogoUrl}" width="150" height="42" alt="Safetia" style="display:block;border:0;width:150px;height:auto;">
+      </td></tr>
+      <tr><td class="card" style="background:#ffffff;border:1px solid #e3dfec;border-top:4px solid #6e52a3;border-radius:12px;padding:36px 40px;font-family:${font};color:#1d1b26;font-size:16px;line-height:1.6;">
+        <#nested>
+      </td></tr>
+      <tr><td style="padding:20px 4px 0;font-family:${font};color:#5f5a70;font-size:13px;line-height:1.5;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td style="padding-right:8px;vertical-align:middle;"><img src="${properties.argoLogoUrl}" width="18" height="18" alt="" style="display:block;border:0;"></td>
+          <td style="vertical-align:middle;font-family:${font};color:#5f5a70;font-size:13px;"><strong style="color:#1d1b26;">Argo</strong> · ${msg("argoFooter")}</td>
+        </tr></table>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
 </body>
 </html>
+</#macro>
+
+<#macro title text>
+<h1 style="margin:0 0 16px;font-family:${font};font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#1d1b26;">${text}</h1>
+</#macro>
+
+<#macro para text>
+<p style="margin:0 0 16px;font-family:${font};font-size:16px;line-height:1.6;color:#1d1b26;">${text}</p>
+</#macro>
+
+<#-- Bottone "a prova di Outlook": il colore sta sulla cella, il link la riempie. -->
+<#macro button href text>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
+  <tr><td bgcolor="#6e52a3" style="border-radius:8px;">
+    <a href="${href}" target="_blank" style="display:inline-block;padding:14px 26px;font-family:${font};font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">${text}</a>
+  </td></tr>
+</table>
+</#macro>
+
+<#-- Nota in fondo alla scheda, staccata da una riga. -->
+<#macro note text>
+<p style="margin:24px 0 0;padding-top:20px;border-top:1px solid #e3dfec;font-family:${font};font-size:14px;line-height:1.5;color:#5f5a70;">${text}</p>
 </#macro>
