@@ -81,18 +81,23 @@ export function DashboardPage() {
   )
 }
 
-/** Il nome per esteso: le iniziali in evidenza, piccolo sopra il titolo. */
+/** Il nome per esteso: A-R-GO, le iniziali in evidenza, piccolo sopra il titolo. */
 function ArgoMeaning() {
-  const words = ["Accessi", "Ruoli", "Governance", "Operazioni"]
+  // [parte in evidenza, resto della parola]
+  const words: [string, string][] = [
+    ["A", "ccessi"],
+    ["R", "uoli"],
+    ["Go", "vernance"],
+  ]
   return (
     <p className="text-sm text-muted-foreground">
       <span className="font-semibold text-foreground">Argo</span>
       <span aria-hidden> · </span>
-      {words.map((word, i) => (
-        <span key={word}>
+      {words.map(([lead, rest], i) => (
+        <span key={lead}>
           {i > 0 && ", "}
-          <span className="font-semibold text-line">{word[0]}</span>
-          {word.slice(1)}
+          <span className="font-semibold text-line">{lead}</span>
+          {rest}
         </span>
       ))}
     </p>
