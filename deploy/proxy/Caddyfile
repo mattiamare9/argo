@@ -112,6 +112,9 @@ https:// {
 		try_files /{labels.2}/index.html
 	}
 	respond @unpublished "Questa app non è ancora stata pubblicata: chi gestisce gli accessi la carica da Argo." 404
+	# App Android da scaricare: con il tipo giusto il telefono apre l'installazione, non un .zip.
+	@apk path *.apk
+	header @apk Content-Type application/vnd.android.package-archive
 	root * /srv/{labels.2}
 	file_server
 }
