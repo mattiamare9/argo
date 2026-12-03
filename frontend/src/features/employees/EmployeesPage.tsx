@@ -52,7 +52,7 @@ type EmployeePage = {
 }
 
 // "Da invitare": attivi senza accesso e non segnati "Nessun ruolo", dagli ultimi arrivati.
-type Filter = "all" | "invite" | "INACTIVE"
+type Filter = "all" | "invite" | "invited" | "INACTIVE"
 
 const PAGE_SIZE = 25
 const TO_INVITE = "status=ACTIVE&access=none&role_state=not_none"
@@ -65,6 +65,10 @@ function useEmployees(search: string, filter: Filter | null, page: number) {
   })
   if (search) params.set("search", search)
   if (filter === "INACTIVE") params.set("status", "INACTIVE")
+  if (filter === "invited") {
+    params.set("status", "ACTIVE")
+    params.set("access", "granted")
+  }
   if (filter === "invite") {
     params.set("status", "ACTIVE")
     params.set("access", "none")
@@ -320,6 +324,12 @@ export function EmployeesPage() {
     setSelected(next)
   }
 
+  function show(next: Filter) {
+    setChosen(next)
+    setPage(1)
+    setSelected(new Set())
+  }
+
   function sendInvites(ids: string[]) {
     invite.mutate(ids, { onSuccess: () => setSelected(new Set()) })
   }
@@ -362,9 +372,7 @@ export function EmployeesPage() {
           variant="outline"
           value={filter ? [filter] : []}
           onValueChange={(value) => {
-            if (value[0]) setChosen(value[0] as Filter)
-            setPage(1)
-            setSelected(new Set())
+            if (value[0]) show(value[0] as Filter)
           }}
         >
           <ToggleGroupItem value="invite">
@@ -375,6 +383,7 @@ export function EmployeesPage() {
               </span>
             )}
           </ToggleGroupItem>
+          <ToggleGroupItem value="invited">Invitati</ToggleGroupItem>
           <ToggleGroupItem value="all">Tutti</ToggleGroupItem>
           <ToggleGroupItem value="INACTIVE">Non attivi</ToggleGroupItem>
         </ToggleGroup>
@@ -397,9 +406,18 @@ export function EmployeesPage() {
       )}
       <div aria-live="polite" className="empty:hidden">
         {invite.isSuccess && (
-          <p className="text-sm text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
             Inviti in partenza: {invite.data.invited}. Ognuno riceve
             l&apos;email per creare la passkey.
+            {filter !== "invited" && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => show("invited")}
+              >
+                Vedi gli invitati
+              </Button>
+            )}
           </p>
         )}
         {invite.isError && (
