@@ -459,6 +459,14 @@ sincronizza `app/` in `/srv/apps/sopralluogo` con una chiave che può solo quell
 `/root/.ssh/authorized_keys`, segreti `SOPRALLUOGO_SSH_KEY` e `VPS_KNOWN_HOSTS`). In Argo risulta
 «Pubblicata da GitHub». Chiavi in Argo con "Usata da: sopralluogo": Claude, OpenAI, Google Places.
 
+### CatturaPagine (catturapagine.safetia.it)
+
+Programma Windows (`.exe`) del repository `mattiamare9/cattura-schermate`: a ogni push su `main`
+la sua CI crea la release `build-N` su GitHub (repository privato) e copia lo stesso exe con la
+pagina `download/index.html` in `/srv/apps/catturapagine` (chiave `rrsync` limitata a quella
+cartella, segreti `CATTURAPAGINE_SSH_KEY` e `VPS_KNOWN_HOSTS`). Si scarica solo dopo il login Argo
+con un ruolo che apre CatturaPagine. In Argo risulta «Pubblicata da GitHub».
+
 ### Chiavi delle API per le app (Claude, OpenAI/Whisper, Enable Banking, Microsoft Graph, CM.com)
 
 Le app non contengono più le chiavi: chiamano Argo, che controlla chi è e aggiunge la chiave.
