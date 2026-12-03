@@ -286,3 +286,23 @@ async def test_google_places_key_goes_in_its_header(api, login_as, upstreams) ->
     assert str(sent.url) == "https://places.googleapis.com/v1/places:searchNearby"
     assert sent.headers["x-goog-api-key"] == "AIza-segreta"
     assert sent.headers["x-goog-fieldmask"] == "places.id"
+
+
+async def test_android_app_origin_may_call_the_relay_without_cookies(api) -> None:
+    """Le app Capacitor (origine https://localhost) passano il preflight; nessun cookie ammesso."""
+    pre = await api.options(
+        "/api/relay/sopralluogo/claude/v1/messages",
+        headers={
+            "Origin": "https://localhost",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert pre.status_code == 200
+    assert pre.headers["access-control-allow-origin"] == "https://localhost"
+    assert "access-control-allow-credentials" not in pre.headers
+    other = await api.options(
+        "/api/relay/sopralluogo/claude/v1/messages",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert "access-control-allow-origin" not in other.headers

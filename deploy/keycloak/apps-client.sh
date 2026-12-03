@@ -3,6 +3,7 @@
 #  - "argo-apps": il portinaio delle webapp (oauth2-proxy), con segreto;
 #  - "argo-desktop": i programmi .exe, pubblico (un exe non sa tenere un segreto) con PKCE e
 #    ritorno su 127.0.0.1 a porta libera (RFC 8252).
+#  - "argo-mobile": le app Android (Capacitor), pubblico con PKCE, ritorno sullo schema dell'app.
 # Ripetibile: se esistono già, stampa solo il segreto.
 #   cd /root/argo/deploy && ./keycloak/apps-client.sh compose.prod.yaml .env.prod
 # Il token porta il claim "groups" (gruppi app-<slug> assegnati da Argo, senza percorso).
@@ -67,5 +68,18 @@ if [ -z "$desktop" ]; then
   echo "client argo-desktop creato" >&2
 fi
 add_groups_claim "$desktop"
+
+# App Android (Capacitor): pubblica con PKCE, ritorno sullo schema dell'app; il WebView
+# dell'app ha origine https://localhost e chiama il token endpoint da lì (CORS).
+mobile=$(kc get clients -r argo -q clientId=argo-mobile --fields id --format csv --noquotes | tr -d '\r')
+if [ -z "$mobile" ]; then
+  mobile=$(kc create clients -r argo -i \
+    -s clientId=argo-mobile -s name="App Android interne" -s enabled=true \
+    -s publicClient=true -s standardFlowEnabled=true -s directAccessGrantsEnabled=false \
+    -s 'redirectUris=["it.safetia.sopralluogo:/argo"]' -s 'webOrigins=["https://localhost"]' \
+    -s 'attributes."pkce.code.challenge.method"=S256' | tr -d '\r')
+  echo "client argo-mobile creato" >&2
+fi
+add_groups_claim "$mobile"
 
 echo "APPS_CLIENT_SECRET=$(kc get "clients/$id/client-secret" -r argo --fields value --format csv --noquotes | tr -d '\r')"

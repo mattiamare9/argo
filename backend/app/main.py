@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -72,6 +73,17 @@ def create_app(settings: Settings | None = None, http: httpx.AsyncClient | None 
     # Usato dalle sessioni per riverificare ruoli e stato degli utenti (ADR-022).
     app.state.identity = (
         build_identity_provider(settings, http) if settings.keycloak_backend_client_secret else None
+    )
+    # App Android (Capacitor): il loro WebView ha origine https://localhost e chiama il ponte con
+    # il token Argo nell'intestazione. Niente cookie (allow_credentials False): la dashboard resta
+    # raggiungibile solo dal suo sito.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["https://localhost"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        max_age=3600,
     )
     app.include_router(auth_router)
     app.include_router(audit_router)
