@@ -1,5 +1,11 @@
 import { ChevronRightIcon } from "lucide-react"
 
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover"
 import { KeySwatch, type KeyState } from "@/features/dashboard/KeySwatch"
 import type { Plate } from "@/features/dashboard/api"
 import { cn } from "@/lib/utils"
@@ -15,6 +21,16 @@ const KEY_STATE_LABEL: Record<KeyState, string> = {
   returned: "nessun accesso",
   pending: "operazione non completata",
 }
+
+// In vista per prime le operazioni da sistemare, poi gli accessi attivi.
+const STATE_ORDER: Record<KeyState, number> = {
+  pending: 0,
+  hung: 1,
+  returned: 2,
+}
+const VISIBLE_KEYS = 2
+
+type Key = Plate["keys"][number]
 
 /** La legenda delle chiavi, accanto al titolo del quadro. */
 export function KeyLegend() {
@@ -103,21 +119,75 @@ function Plates({ plates }: { plates: Plate[] }) {
           >
             {plate.first_name} {plate.last_name}
           </span>
-          <ul className="flex gap-1.5" aria-label="Accessi">
-            {plate.keys.map((key) => (
-              <li
-                key={key.name}
-                title={`${key.name}: ${KEY_STATE_LABEL[key.state]}`}
-              >
-                <KeySwatch state={key.state} />
-                <span className="sr-only">
-                  {key.name}: {KEY_STATE_LABEL[key.state]}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <PlateKeys
+            name={`${plate.first_name} ${plate.last_name}`}
+            keys={plate.keys}
+          />
         </li>
       ))}
     </ul>
+  )
+}
+
+function KeyLine({ apiKey }: { apiKey: Key }) {
+  return (
+    <li className="flex min-w-0 items-center gap-2 text-sm">
+      <KeySwatch state={apiKey.state} />
+      <span
+        className={cn(
+          "truncate",
+          apiKey.state === "returned" && "text-muted-foreground"
+        )}
+        title={apiKey.name}
+      >
+        {apiKey.name}
+      </span>
+      <span className="sr-only">: {KEY_STATE_LABEL[apiKey.state]}</span>
+    </li>
+  )
+}
+
+/** Le prime chiavi col nome dell'app; le altre in un elenco che si apre dal "+N". */
+function PlateKeys({ name, keys }: { name: string; keys: Key[] }) {
+  const sorted = [...keys].sort(
+    (a, b) =>
+      STATE_ORDER[a.state] - STATE_ORDER[b.state] ||
+      a.name.localeCompare(b.name, "it")
+  )
+  // Con una sola in più si mostra e basta: "+1" sarebbe un clic inutile.
+  const visible =
+    sorted.length <= VISIBLE_KEYS + 1 ? sorted : sorted.slice(0, VISIBLE_KEYS)
+  const hidden = sorted.length - visible.length
+  return (
+    <div className="flex flex-col gap-1.5">
+      <ul className="flex flex-col gap-1.5" aria-label="Accessi">
+        {visible.map((key) => (
+          <KeyLine key={key.name} apiKey={key} />
+        ))}
+      </ul>
+      {hidden > 0 && (
+        <Popover>
+          <PopoverTrigger
+            className="w-fit rounded-md text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            aria-label={`Tutti gli accessi di ${name}: ${keys.length}`}
+          >
+            +{hidden} {hidden === 1 ? "altra" : "altre"}
+          </PopoverTrigger>
+          <PopoverContent
+            align="start"
+            className="max-h-[min(24rem,70vh)] w-64 gap-3 overflow-y-auto p-3"
+          >
+            <PopoverTitle className="text-sm font-semibold">
+              {name} · {keys.length} app
+            </PopoverTitle>
+            <ul className="flex flex-col gap-1.5">
+              {sorted.map((key) => (
+                <KeyLine key={key.name} apiKey={key} />
+              ))}
+            </ul>
+          </PopoverContent>
+        </Popover>
+      )}
+    </div>
   )
 }
