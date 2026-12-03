@@ -260,3 +260,29 @@ async def test_graph_gets_an_app_only_token_and_cm_its_product_token(api, login_
     assert refused.status_code == 502
     assert "Invalid client secret" in refused.json()["detail"]
     assert "segreto-graph" not in refused.text
+
+
+async def test_google_places_key_goes_in_its_header(api, login_as, upstreams) -> None:
+    await login_as(api, "iam-admin")
+    google = {
+        "name": "Google",
+        "provider": "google",
+        "value": "AIza-segreta",
+        "used_by": ["sopralluogo"],
+    }
+    assert (await api.post("/api/keys", json=google, headers=CSRF)).status_code == 201
+    api.cookies.clear()
+    ok = await api.post(
+        "/api/relay/sopralluogo/google/v1/places:searchNearby",
+        json={},
+        headers={
+            "Authorization": "Bearer mario",
+            "X-Goog-Api-Key": "finta",
+            "X-Goog-FieldMask": "places.id",
+        },
+    )
+    assert ok.status_code == 200
+    (sent,) = upstreams.seen
+    assert str(sent.url) == "https://places.googleapis.com/v1/places:searchNearby"
+    assert sent.headers["x-goog-api-key"] == "AIza-segreta"
+    assert sent.headers["x-goog-fieldmask"] == "places.id"

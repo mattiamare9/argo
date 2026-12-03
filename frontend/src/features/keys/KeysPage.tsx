@@ -49,13 +49,15 @@ type ApiKey = {
 type App = { slug: string; name: string; connector: string }
 
 // Servizi che le app chiamano tramite Argo (/argo-api/<servizio>/…): la chiave resta qui.
-type Provider = "claude" | "openai" | "enablebanking" | "graph" | "cm"
+type Provider =
+  "claude" | "openai" | "enablebanking" | "graph" | "cm" | "google"
 const PROVIDERS: Record<Provider, string> = {
   claude: "Claude (Anthropic)",
   openai: "OpenAI (Whisper, GPT)",
   enablebanking: "Enable Banking",
   graph: "Microsoft Graph (Outlook: contatti, email)",
   cm: "CM.com (SMS)",
+  google: "Google Maps (Places)",
 }
 const PROVIDER_ITEMS = [
   { value: "", label: "Nessuno: solo da conservare" },

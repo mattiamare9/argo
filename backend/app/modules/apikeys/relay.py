@@ -33,6 +33,7 @@ UPSTREAMS = {
     "enablebanking": "https://api.enablebanking.com",
     "graph": "https://graph.microsoft.com",
     "cm": "https://gw.messaging.cm.com",
+    "google": "https://places.googleapis.com",
 }
 GRAPH_TOKEN_URL = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"  # noqa: S105
 # Token di Graph per chiave: (versione della chiave, token, scadenza). Durano ~1 ora.
@@ -42,7 +43,8 @@ TIMEOUT = httpx.Timeout(600, connect=10)  # risposte lunghe di Claude, trascrizi
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # Mai verso il servizio esterno: credenziali e cookie di chi chiama, intestazioni dei proxy.
 DROP_REQUEST = {
-    "host", "authorization", "x-api-key", "x-cm-producttoken", "cookie", "content-length",
+    "host", "authorization", "x-api-key", "x-cm-producttoken", "x-goog-api-key", "cookie",
+    "content-length",
     "connection",
     "keep-alive", "te", "upgrade", "transfer-encoding", "via", "forwarded", "x-real-ip",
 }  # fmt: skip
@@ -136,6 +138,8 @@ async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) 
         return {"authorization": f"Bearer {value}"}
     if key.provider == "cm":
         return {"x-cm-producttoken": value}
+    if key.provider == "google":
+        return {"x-goog-api-key": value}
     if key.provider == "graph":
         return {"authorization": f"Bearer {await graph_token(http, key, value)}"}
     try:
