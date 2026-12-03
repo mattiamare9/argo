@@ -6,6 +6,10 @@ try {
     ? saved === "dark"
     : matchMedia("(prefers-color-scheme: dark)").matches
   document.documentElement.classList.toggle("dark", dark)
+  // Colori: Safetia (predefinito) o Argo (viola), scelti in Impostazioni.
+  document.documentElement.dataset.brand =
+    localStorage.getItem("argo-brand") === "argo" ? "argo" : "safetia"
 } catch {
-  // Archiviazione bloccata: resta il tema chiaro.
+  // Archiviazione bloccata: tema chiaro con i colori Safetia.
+  document.documentElement.dataset.brand = "safetia"
 }

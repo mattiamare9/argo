@@ -285,3 +285,19 @@ Board Well fill, 0.4rem corners, pulsing, sized to the content it replaces (the 
 - **Don't** add drop shadows to cards, bars or buttons.
 - **Don't** hard-code a colour in a component: every surface reads a token, so the dark theme stays complete. `dark:` follows the `.dark` class on `<html>`, never the media query.
 - **Don't** fill the board with invented employees, numbers or names before real data exists.
+
+## Tema Safetia (predefinito, dicembre 2026)
+
+Accanto alla "Linea Argo" (viola) c'è il tema **Safetia**, predefinito per tutti: si sceglie in
+**Impostazioni** (rotella accanto a Esci) e vale per il browser (`localStorage` `argo-brand`,
+attributo `data-brand` su `<html>`, impostato da `public/theme.js` prima del primo disegno).
+
+- Marchio: arancio **#F15B29** e grigio **#4C4C4E** (i colori RGB del PNG). L'arancio pieno è per
+  linee, tesserini, filo delle schede e logo (≥3:1 come grafica).
+- Bottoni e link su chiaro: **#C8421A** (bianco sopra 4.9:1). In scuro l'arancio pieno con testo
+  scuro sopra (5.1:1).
+- Neutri grigi nel tono del #4C4C4E (sfondo #f4f4f5, testo #262628, secondario #5c5c60).
+- Logo: `public/safetia.svg`, gli stessi tracciati del PDF rev.02 con i colori del PNG;
+  `safetia-dark.svg` per lo sfondo scuro (lettere chiare). Il tesserino di Argo nei colori
+  Safetia è `argo-safetia.svg`.
+- Gli stessi colori valgono, senza scelta, per il portale app.safetia.it, il login e le email.

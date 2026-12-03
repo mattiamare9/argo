@@ -108,6 +108,53 @@
   --pill-lift: 0 1px 3px rgb(0 0 0 / 0.5);
 }
 
+/* Tema Safetia (predefinito): i colori del marchio, arancio #F15B29 e grigio #4C4C4E.
+   L'arancio pieno resta per linee, tesserini e marchio (≥3:1 come grafica); i bottoni con testo
+   bianco usano l'arancio scuro #C8421A (4.9:1). Neutri grigi, nel tono del #4C4C4E. */
+html[data-brand="safetia"]:not(.dark) {
+  --background: #f4f4f5;
+  --foreground: #262628;
+  --card: #ffffff;
+  --card-foreground: #262628;
+  --popover: #ffffff;
+  --popover-foreground: #262628;
+  --primary: #c8421a;
+  --primary-foreground: #ffffff;
+  --secondary: #fdeae3;
+  --secondary-foreground: #8a2e10;
+  --muted: #ececee;
+  --muted-foreground: #5c5c60;
+  --accent: #fdeae3;
+  --accent-foreground: #8a2e10;
+  --border: #e2e2e4;
+  --input: #d4d4d8;
+  --ring: #c8421a;
+  --line: #f15b29;
+  --line-soft: #fdeae3;
+  --board-recess: inset 0 2px 6px rgb(76 76 78 / 0.1);
+}
+html.dark[data-brand="safetia"] {
+  --background: #18181a;
+  --foreground: #ececee;
+  --card: #212123;
+  --card-foreground: #ececee;
+  --popover: #212123;
+  --popover-foreground: #ececee;
+  --primary: #f15b29;
+  --primary-foreground: #18181a;
+  --secondary: #3a2219;
+  --secondary-foreground: #f9c3ae;
+  --muted: #121214;
+  --muted-foreground: #a7a7ad;
+  --accent: #3a2219;
+  --accent-foreground: #f9c3ae;
+  --border: #2d2d30;
+  --input: #3d3d42;
+  --ring: #f15b29;
+  --line: #f15b29;
+  --line-soft: #3a2219;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -10,6 +10,7 @@ import { EmployeesPage } from "@/features/employees/EmployeesPage"
 import { KeysPage } from "@/features/keys/KeysPage"
 import { OperationsPage } from "@/features/provisioning/OperationsPage"
 import { SyncPage } from "@/features/synchronization/SyncPage"
+import { SettingsPage } from "@/features/settings/SettingsPage"
 
 export const router = createBrowserRouter([
   { path: "accesso-non-riuscito", element: <LoginFailedPage /> },
@@ -26,6 +27,7 @@ export const router = createBrowserRouter([
       { path: "operazioni", element: <OperationsPage /> },
       { path: "applicazioni", element: <ApplicationsPage /> },
       { path: "chiavi", element: <KeysPage /> },
+      { path: "impostazioni", element: <SettingsPage /> },
       { path: "registro", element: <AuditPage /> },
     ],
   },

@@ -1,4 +1,4 @@
-<#-- Layout delle email di Argo (palette di frontend/DESIGN.md). Tabelle e stili in linea:
+<#-- Layout delle email di Argo (colori Safetia: arancio #F15B29 del marchio, #C8421A per bottoni e link (AA)). Tabelle e stili in linea:
      Outlook e Gmail ignorano buona parte del CSS in <style>. Non passa da kcSanitize. -->
 <#assign font = "'Hanken Grotesk','Segoe UI',Helvetica,Arial,sans-serif">
 <#macro emailLayout>
@@ -12,24 +12,24 @@
 <style>
   :root { color-scheme: light only; }
   body { margin: 0; padding: 0; }
-  a { color: #6e52a3; }
+  a { color: #C8421A; }
   @media (max-width: 600px) { .card { padding: 28px 22px !important; } }
 </style>
 </head>
-<body style="margin:0;padding:0;background:#f6f5f9;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f6f5f9;">
+<body style="margin:0;padding:0;background:#f4f4f5;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f4f4f5;">
   <tr><td align="center" style="padding:32px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
       <tr><td style="padding:0 4px 20px;">
         <img src="${properties.companyLogoUrl}" width="280" height="74" alt="SafetIA" style="display:block;border:0;width:280px;height:auto;">
       </td></tr>
-      <tr><td class="card" style="background:#ffffff;border:1px solid #e3dfec;border-top:4px solid #6e52a3;border-radius:12px;padding:36px 40px;font-family:${font};color:#1d1b26;font-size:16px;line-height:1.6;">
+      <tr><td class="card" style="background:#ffffff;border:1px solid #e2e2e4;border-top:4px solid #F15B29;border-radius:12px;padding:36px 40px;font-family:${font};color:#262628;font-size:16px;line-height:1.6;">
         <#nested>
       </td></tr>
-      <tr><td style="padding:20px 4px 0;font-family:${font};color:#5f5a70;font-size:13px;line-height:1.5;">
+      <tr><td style="padding:20px 4px 0;font-family:${font};color:#5c5c60;font-size:13px;line-height:1.5;">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
           <td style="padding-right:8px;vertical-align:middle;"><img src="${properties.argoLogoUrl}" width="18" height="18" alt="" style="display:block;border:0;"></td>
-          <td style="vertical-align:middle;font-family:${font};color:#5f5a70;font-size:13px;"><strong style="color:#1d1b26;">Argo</strong> · ${msg("argoFooter")}</td>
+          <td style="vertical-align:middle;font-family:${font};color:#5c5c60;font-size:13px;"><strong style="color:#262628;">Argo</strong> · ${msg("argoFooter")}</td>
         </tr></table>
       </td></tr>
     </table>
@@ -40,17 +40,17 @@
 </#macro>
 
 <#macro title text>
-<h1 style="margin:0 0 16px;font-family:${font};font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#1d1b26;">${text}</h1>
+<h1 style="margin:0 0 16px;font-family:${font};font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:#262628;">${text}</h1>
 </#macro>
 
 <#macro para text>
-<p style="margin:0 0 16px;font-family:${font};font-size:16px;line-height:1.6;color:#1d1b26;">${text}</p>
+<p style="margin:0 0 16px;font-family:${font};font-size:16px;line-height:1.6;color:#262628;">${text}</p>
 </#macro>
 
 <#-- Bottone "a prova di Outlook": il colore sta sulla cella, il link la riempie. -->
 <#macro button href text>
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;">
-  <tr><td bgcolor="#6e52a3" style="border-radius:8px;">
+  <tr><td bgcolor="#C8421A" style="border-radius:8px;">
     <a href="${href}" target="_blank" style="display:inline-block;padding:14px 26px;font-family:${font};font-size:16px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;">${text}</a>
   </td></tr>
 </table>
@@ -58,5 +58,5 @@
 
 <#-- Nota in fondo alla scheda, staccata da una riga. -->
 <#macro note text>
-<p style="margin:24px 0 0;padding-top:20px;border-top:1px solid #e3dfec;font-family:${font};font-size:14px;line-height:1.5;color:#5f5a70;">${text}</p>
+<p style="margin:24px 0 0;padding-top:20px;border-top:1px solid #e2e2e4;font-family:${font};font-size:14px;line-height:1.5;color:#5c5c60;">${text}</p>
 </#macro>

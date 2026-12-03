@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 
 export type Theme = "light" | "dark"
 
@@ -21,4 +21,39 @@ export function useTheme(): [Theme, (theme: Theme) => void] {
     setState(next)
   }
   return [theme, setTheme]
+}
+
+export type Brand = "safetia" | "argo"
+
+const BRAND_KEY = "argo-brand"
+
+function currentBrand(): Brand {
+  return document.documentElement.dataset.brand === "argo" ? "argo" : "safetia"
+}
+
+/** Colori della dashboard: Safetia (predefinito) o Argo (viola). Vale per questo browser. */
+export function useBrand(): [Brand, (brand: Brand) => void] {
+  const [brand, setState] = useState<Brand>(currentBrand)
+  function setBrand(next: Brand) {
+    document.documentElement.dataset.brand = next
+    try {
+      localStorage.setItem(BRAND_KEY, next)
+    } catch {
+      // Archiviazione bloccata: la scelta vale per questa visita.
+    }
+    setState(next)
+    window.dispatchEvent(new Event("argo-brand"))
+  }
+  return [brand, setBrand]
+}
+
+/** Per i componenti che mostrano il logo: si aggiornano quando cambia la scelta. */
+export function useCurrentBrand(): Brand {
+  const [brand, setState] = useState<Brand>(currentBrand)
+  useEffect(() => {
+    const update = () => setState(currentBrand())
+    window.addEventListener("argo-brand", update)
+    return () => window.removeEventListener("argo-brand", update)
+  }, [])
+  return brand
 }

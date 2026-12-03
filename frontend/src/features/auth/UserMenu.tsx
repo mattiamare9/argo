@@ -1,6 +1,7 @@
-import { LogOutIcon, MoonIcon, SunIcon } from "lucide-react"
+import { LogOutIcon, MoonIcon, SettingsIcon, SunIcon } from "lucide-react"
+import { NavLink } from "react-router"
 
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { PillSwitch } from "@/components/ui/pill-switch"
 import { useLogout, useMe, type Role } from "@/features/auth/api"
 import { useTheme } from "@/lib/theme"
@@ -53,16 +54,30 @@ export function UserMenu() {
           },
         ]}
       />
-      <Button
-        variant="ghost"
-        size="sm"
-        className="md:justify-start"
-        onClick={() => logout.mutate()}
-        disabled={logout.isPending}
-      >
-        <LogOutIcon data-icon="inline-start" />
-        Esci
-      </Button>
+      <div className="flex items-center gap-1 md:justify-between">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => logout.mutate()}
+          disabled={logout.isPending}
+        >
+          <LogOutIcon data-icon="inline-start" />
+          Esci
+        </Button>
+        <NavLink
+          to="/impostazioni"
+          aria-label="Impostazioni"
+          title="Impostazioni"
+          className={({ isActive }) =>
+            buttonVariants({
+              variant: isActive ? "secondary" : "ghost",
+              size: "icon-sm",
+            })
+          }
+        >
+          <SettingsIcon aria-hidden />
+        </NavLink>
+      </div>
     </div>
   )
 }

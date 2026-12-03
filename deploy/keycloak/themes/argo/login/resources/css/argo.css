@@ -8,17 +8,17 @@
 
 :root {
   /* Linea Argo, chiaro. Nel tema scuro cambiano solo questi valori (in fondo al file). */
-  --argo-paper: #f6f5f9;
-  --argo-panel: #fdfcff;
-  --argo-ink: #1d1b26;
-  --argo-quiet: #5f5a70;
-  --argo-line: #6e52a3;
-  --argo-line-deep: #4a3678;
+  --argo-paper: #f4f4f5;
+  --argo-panel: #ffffff;
+  --argo-ink: #262628;
+  --argo-quiet: #5c5c60;
+  --argo-line: #c8421a;
+  --argo-line-deep: #8a2e10;
   --argo-on-line: #ffffff;
-  --argo-hair: #e3dfec;
-  --argo-rule: #d8d2e5;
-  --argo-well: #eeebf3;
-  --argo-field: #fdfcff;
+  --argo-hair: #e2e2e4;
+  --argo-rule: #d4d4d8;
+  --argo-well: #ececee;
+  --argo-field: #ffffff;
   --argo-pill-lift: 0 1px 3px rgb(29 27 38 / 0.1);
 }
 
@@ -40,7 +40,8 @@
   --pf-v5-global--active-color--100: var(--argo-line);
   --pf-v5-global--BorderRadius--sm: 0.4rem;
   /* Barra in cima al riquadro di login (styles.css di keycloak.v2). */
-  --keycloak-card-top-color: var(--argo-line);
+  /* Colori Safetia: il filo in cima alla scheda è l'arancio del marchio. */
+  --keycloak-card-top-color: #f15b29;
 }
 
 html,
@@ -70,11 +71,24 @@ body,
 }
 
 /* Il marchio di Argo: il tesserino col cordino (lo stesso file della dashboard). */
+/* Sopra il nome di Argo il logo SafetIA (vettoriale, colori del marchio). */
+#kc-header::before {
+  content: "";
+  display: block;
+  width: 13rem;
+  height: 3.5rem;
+  margin: 0 auto 0.75rem;
+  background: url("../img/safetia.svg?v=1") center / contain no-repeat;
+}
+:root.pf-v5-theme-dark #kc-header::before {
+  background-image: url("../img/safetia-dark.svg?v=1");
+}
+
 #kc-header-wrapper::before {
   content: "";
   width: 1.75rem;
   height: 1.75rem;
-  background: url("../img/argo.svg?v=2") center / contain no-repeat;
+  background: url("../img/argo-safetia.svg?v=1") center / contain no-repeat;
 }
 
 .pf-v5-c-login__main {
@@ -167,17 +181,17 @@ body,
 
 /* Scuro (segue il dispositivo: keycloak.v2 mette pf-v5-theme-dark su <html>). */
 :root.pf-v5-theme-dark {
-  --argo-paper: #14121a;
-  --argo-panel: #1c1924;
-  --argo-ink: #ebe7f3;
-  --argo-quiet: #a9a2bb;
-  --argo-line: #a88fe3;
-  --argo-line-deep: #c3b1ef;
-  --argo-on-line: #15111f;
-  --argo-hair: #2a2635;
-  --argo-rule: #3b3549;
-  --argo-well: #100e15;
-  --argo-field: #100e15;
+  --argo-paper: #18181a;
+  --argo-panel: #212123;
+  --argo-ink: #ececee;
+  --argo-quiet: #a7a7ad;
+  --argo-line: #f15b29;
+  --argo-line-deep: #f9a585;
+  --argo-on-line: #18181a;
+  --argo-hair: #2d2d30;
+  --argo-rule: #3d3d42;
+  --argo-well: #121214;
+  --argo-field: #121214;
   --argo-pill-lift: 0 1px 3px rgb(0 0 0 / 0.5);
 }
 
