@@ -21,7 +21,7 @@
   <tr><td align="center" style="padding:32px 12px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
       <tr><td style="padding:0 4px 20px;">
-        <img src="${properties.companyLogoUrl}" width="150" height="42" alt="Safetia" style="display:block;border:0;width:150px;height:auto;">
+        <img src="${properties.companyLogoUrl}" width="280" height="74" alt="SafetIA" style="display:block;border:0;width:280px;height:auto;">
       </td></tr>
       <tr><td class="card" style="background:#ffffff;border:1px solid #e3dfec;border-top:4px solid #6e52a3;border-radius:12px;padding:36px 40px;font-family:${font};color:#1d1b26;font-size:16px;line-height:1.6;">
         <#nested>
