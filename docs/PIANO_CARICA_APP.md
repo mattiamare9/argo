@@ -12,10 +12,10 @@ Fuori dal piano: app con un server o un database propri, che restano un lavoro t
 Applicazioni → apri un'app interna → riquadro **Pubblicazione**:
 
 - stato: «Non ancora pubblicata» oppure «Pubblicata il 3 dic 2026 da Giorgio Baldo · 1,2 MB · Apri»;
-- **Carica nuova versione**: trascini o scegli `.zip`/`.html`, Argo chiede la conferma con la
+- **Carica nuova versione** (titolare e amministratore): trascini o scegli `.zip`/`.html`, Argo chiede la conferma con la
   passkey (come per vedere una chiave), controlla il file e lo mette online subito;
 - **Torna alla versione precedente**: un clic, se esiste;
-- errori in italiano: «Nello zip manca index.html», «Il file supera i 50 MB», ecc.
+- errori in italiano: «Nello zip manca index.html», «Il file supera i 150 MB», ecc.
 
 La pubblicazione finisce nel Registro: chi, quando, quale app, dimensione e impronta (sha256) del file.
 
@@ -48,10 +48,12 @@ https:// {
 
 ### 2. Backend: `POST /api/applications/{slug}/site`
 
-- Solo `iam-admin`, CSRF e conferma recente con passkey (`require_confirmation`, come per le chiavi).
+- `iam-owner` o `iam-admin` (deciso il 3 dic 2026), CSRF e conferma recente con passkey
+  (`require_confirmation`, come per le chiavi).
 - Solo app con connettore `sso`, cioè le app interne.
 - **Controlli sul file** (il punto delicato: lo zip arriva da fuori):
-  - al massimo 50 MB caricati, 200 MB una volta estratti e 2000 file;
+  - al massimo 150 MB caricati (ci sono programmi .exe da 100 MB), 400 MB una volta estratti
+    e 5000 file; il limite vale anche per il corpo della richiesta nel proxy;
   - nessun percorso assoluto, nessun `..`, nessun link simbolico (zip-slip);
   - un `.html` singolo diventa `index.html`; se lo zip ha una sola cartella principale, si
     toglie quel livello; senza `index.html` lo zip è rifiutato;
@@ -69,8 +71,12 @@ https:// {
 - Il container `api` monta `/srv/apps` della VPS in scrittura. Il proxy continua a vederla in
   sola lettura. Gli utenti della cartella vanno allineati: oggi è dell'utente del deploy di
   pev-app.
-- **Da decidere:** segnaletica continua a pubblicarsi dal suo CI e Argo non tocca le cartelle
-  che non ha creato lui, oppure Argo le gestisce tutte e anche il CI di pev-app passa da Argo.
+- **Una sola fonte per app** (deciso il 3 dic 2026): ogni app è «pubblicata da Argo» o
+  «pubblicata da GitHub». segnaletica resta da GitHub (CI di pev-app): in Argo il caricamento
+  è disattivato con la spiegazione, altrimenti il push successivo su main cancellerebbe la
+  versione caricata a mano. Se il titolare vuole modificarla, le modifiche passano dal
+  repository (le fa chi sviluppa, o Claude sul codice di pev-app). Se un giorno la vuole
+  gestire lui, si passa l'app a «da Argo» e si toglie il passo di pubblicazione dal CI.
 
 ### 4. Frontend
 
@@ -87,6 +93,14 @@ https:// {
 - Prova vera: un'app fatta da Claude Desktop con la scheda B, caricata in sviluppo e aperta
   da un utente con il ruolo e da uno senza.
 
+### 6. Programmi .exe (variante)
+
+Stesso riquadro, tipo «Programma da scaricare»: si carica il `.exe` (fino a 150 MB), Argo lo
+mette in `/srv/apps/<slug>/` con una pagina di download generata. Chi ha il ruolo apre
+`<slug>.safetia.it` e scarica, chi non ce l'ha non lo vede. Il programma deve comunque fare il
+login Argo da sé (ArgoLogin, come CatturaPagine): scaricarlo non basta per usarlo.
+Da confermare: CatturaPagine oggi esce dal CI di GitHub, quindi vale la regola «una sola fonte».
+
 ## Ordine di lavoro
 
 1. Backend: caricamento, controlli e scambio atomico, con i test.
@@ -99,11 +113,10 @@ https:// {
 
 ## Domande aperte
 
-- Limite di 50 MB: basta per le app di Giorgio?
-- Bastano una versione precedente, o serve una cronologia?
-- Pubblicare deve poterlo fare anche il titolare (`iam-owner`), o solo l'amministratore?
+- Decise il 3 dic 2026: limite 150 MB, una sola versione precedente, pubblicano titolare e
+  amministratore, segnaletica resta da GitHub, rischio accettato.
 - sopralluogo, appunti e movimentibanca sono statiche? Senza il loro codice non si sa se
   rientrano in questo piano.
-- Rischio da accettare: un'app caricata gira con il login di chi la apre e può usare le chiavi
+- Rischio accettato: un'app caricata gira con il login di chi la apre e può usare le chiavi
   assegnate a quell'app. Per questo pubblica solo chi amministra, con conferma passkey e
   traccia nel Registro.

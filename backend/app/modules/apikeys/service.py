@@ -71,6 +71,23 @@ def _check_provider(provider: str | None, client_id: str | None, value: str | No
             ) from exc
 
 
+async def _check_one_key_per_app(db: AsyncSession, key: ApiKey) -> None:
+    """Il ponte usa una sola chiave per servizio e app: due candidate sarebbero una scelta muta."""
+    if key.provider is None or not key.used_by:
+        return
+    with db.no_autoflush:  # un nome doppio deve arrivare a _flush, non esplodere qui
+        others = await db.scalars(
+            select(ApiKey).where(ApiKey.provider == key.provider, ApiKey.id != key.id)
+        )
+    for other in others:
+        shared = sorted(set(key.used_by) & set(other.used_by))
+        if shared:
+            raise KeyConflict(
+                f"L'app {', '.join(shared)} usa già la chiave «{other.name}» per lo stesso "
+                "servizio: ogni app ne usa una sola. Toglila da lì prima."
+            )
+
+
 async def list_keys(db: AsyncSession) -> list[ApiKeyOut]:
     rows = await db.scalars(select(ApiKey).order_by(ApiKey.name))
     return [ApiKeyOut.model_validate(k) for k in rows]
@@ -80,6 +97,7 @@ async def create(db: AsyncSession, settings: Settings, data: ApiKeyIn, *, actor:
     client_id = (data.client_id or "").strip() or None
     _check_provider(data.provider, client_id, data.value.strip())
     key = ApiKey(
+        id=uuid.uuid4(),
         name=data.name.strip(),
         description=data.description.strip(),
         ciphertext=_encrypt(settings, data.value.strip()),
@@ -89,6 +107,7 @@ async def create(db: AsyncSession, settings: Settings, data: ApiKeyIn, *, actor:
         client_id=client_id,
         updated_by=actor,
     )
+    await _check_one_key_per_app(db, key)
     db.add(key)
     await _flush(db, key.name)
     await db.refresh(key)
@@ -120,6 +139,7 @@ async def update(
     if data.value is not None:
         key.ciphertext = _encrypt(settings, data.value.strip())
         key.hint = _hint(data.value.strip())
+    await _check_one_key_per_app(db, key)
     key.updated_at = datetime.now(UTC)
     key.updated_by = actor
     await _flush(db, key.name)

@@ -65,3 +65,34 @@ async def test_keys_crud_and_reveal_window(api, session, login_as, secrets_key) 
 async def test_keys_are_admin_only(api, login_as) -> None:
     await login_as(api, "iam-owner")
     assert (await api.get("/api/keys")).status_code == 403
+
+
+async def test_one_key_per_service_and_app(api, login_as, secrets_key) -> None:
+    """Due chiavi Claude per la stessa app: il ponte non saprebbe quale usare."""
+    await login_as(api, "iam-admin")
+    base = {"value": VALUE, "provider": "claude"}
+    first = await api.post(
+        "/api/keys", json={**base, "name": "Claude A", "used_by": ["appunti"]}, headers=CSRF
+    )
+    assert first.status_code == 201
+    clash = await api.post(
+        "/api/keys",
+        json={**base, "name": "Claude B", "used_by": ["appunti", "scanner"]},
+        headers=CSRF,
+    )
+    assert clash.status_code == 409
+    assert "Claude A" in clash.json()["detail"]
+    second = await api.post(
+        "/api/keys", json={**base, "name": "Claude B", "used_by": ["scanner"]}, headers=CSRF
+    )
+    assert second.status_code == 201
+    moved = await api.patch(
+        f"/api/keys/{second.json()['id']}", json={"used_by": ["appunti"]}, headers=CSRF
+    )
+    assert moved.status_code == 409
+    openai = await api.post(  # servizio diverso: nessun conflitto
+        "/api/keys",
+        json={**base, "provider": "openai", "name": "OpenAI", "used_by": ["appunti"]},
+        headers=CSRF,
+    )
+    assert openai.status_code == 201
