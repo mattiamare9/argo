@@ -1,6 +1,11 @@
 # HTTPS automatico (Let's Encrypt) per tutte le app della VPS.
 {
 	email {$ACME_EMAIL}
+	# Certificati delle app caricate da Argo (blocco "https://" in fondo): creati al primo
+	# accesso, ma solo se Argo conferma che <slug>.<dominio> è una sua app interna.
+	on_demand_tls {
+		ask http://argo/api/portal/tls-ok
+	}
 }
 
 # Login Argo davanti a un'app interna: entra solo chi è nel gruppo Keycloak app-<identificativo>
@@ -15,12 +20,18 @@
 	# Manifest e icone senza login: il browser li scarica senza cookie, e senza di loro
 	# Chrome non propone di installare l'app (PWA). Non contengono niente di riservato.
 	@app not path /oauth2/* /manifest.webmanifest /icon-*.png
+	@fetch header_regexp Sec-Fetch-Mode ^(cors|same-origin)$
 	forward_auth @app apps-login:4180 {
 		uri /oauth2/auth?allowed_groups=app-{args[0]}
 		copy_headers X-Auth-Request-User X-Auth-Request-Email X-Auth-Request-Groups X-Auth-Request-Access-Token
 		@login status 401
 		handle_response @login {
-			redir * /oauth2/start?rd={scheme}://{host}{uri} 302
+			# Le chiamate da JavaScript (fetch) ricevono 401: un rimando al login di Keycloak
+			# per loro è solo un errore di rete. La pagina, ricaricata, riparte dal login.
+			route {
+				respond @fetch "Sessione scaduta: ricarica la pagina" 401
+				redir * /oauth2/start?rd={scheme}://{host}{uri} 302
+			}
 		}
 	}
 	handle_path /argo-api/* {
@@ -86,3 +97,21 @@
 #     	file_server
 #     }
 import sites/*.caddy
+
+# Tutte le altre app interne: quelle caricate da Argo (Applicazioni → Pubblicazione), in
+# /srv/<slug> (link alla versione online). Lo slug è il primo pezzo del nome: per
+# appunti.safetia.it {labels.2} = "appunti", gruppo app-appunti. I siti scritti sopra o in
+# sites/ hanno la precedenza.
+https:// {
+	tls {
+		on_demand
+	}
+	import argo_login {labels.2}
+	@unpublished not file {
+		root /srv
+		try_files /{labels.2}/index.html
+	}
+	respond @unpublished "Questa app non è ancora stata pubblicata: chi gestisce gli accessi la carica da Argo." 404
+	root * /srv/{labels.2}
+	file_server
+}

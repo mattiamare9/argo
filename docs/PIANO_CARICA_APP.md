@@ -1,5 +1,10 @@
 # Piano: «Carica l'app» in Argo (A)
 
+**Stato (3 dic 2026):** fatti i punti 1–4 (backend con test, riquadro Pubblicazione, regola
+unica del proxy provata in locale con certificati interni, Docker). Non fatta la variante .exe
+(punto 6). Il trascinamento del file è stato sostituito dal bottone di scelta. L'indirizzo
+`{labels.2}` dentro `forward_auth` funziona: provato.
+
 Obiettivo: chi amministra Argo (anche senza esperienza tecnica) pubblica un'app interna
 **statica** caricando un `.zip` o un `.html` da Argo. Nessun accesso alla VPS e nessun file da
 scrivere a mano. Le regole per costruire l'app sono in [ISTRUZIONI_APP_CLAUDE.md](ISTRUZIONI_APP_CLAUDE.md) (B).
@@ -88,8 +93,8 @@ https:// {
 ### 5. Prove
 
 - Test backend: zip valido, zip-slip (`../`, percorso assoluto, link simbolico), troppo
-  grande, senza `index.html`, html singolo, cartella principale da togliere, ruolo
-  `iam-owner` rifiutato, conferma passkey mancante, rollback.
+  grande, senza `index.html`, html singolo, cartella principale da togliere, utente senza
+  ruolo della dashboard rifiutato, conferma passkey mancante, rollback.
 - Prova vera: un'app fatta da Claude Desktop con la scheda B, caricata in sviluppo e aperta
   da un utente con il ruolo e da uno senza.
 

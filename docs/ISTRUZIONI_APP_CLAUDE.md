@@ -27,10 +27,9 @@ accessi aziendali. Rispetta queste regole senza eccezioni.
   registrazione.
 - Per sapere chi sta usando l'app: fetch("/oauth2/userinfo") restituisce un JSON con
   "email" e "user" (e i gruppi). Usalo solo per mostrare il nome o per firmare i dati.
-- Sessione scaduta: una chiamata a /argo-api/ fallisce con errore di rete (TypeError
-  di fetch, perché Argo rimanda al login) oppure /oauth2/userinfo risponde 401. In entrambi
-  i casi mostra «Sessione scaduta» con un bottone che ricarica la pagina (location.reload()):
-  il login riparte da solo. Non perdere quello che l'utente stava scrivendo (salvalo prima).
+- Sessione scaduta: una chiamata a /argo-api/ o a /oauth2/userinfo risponde 401. Mostra
+  «Sessione scaduta» con un bottone che ricarica la pagina (location.reload()): il login
+  riparte da solo. Non perdere quello che l'utente stava scrivendo (salvalo prima).
 
 3. CHIAVI DELLE API (Claude, OpenAI/Whisper, Enable Banking)
 - NON scrivere mai chiavi API nel codice, nei file o in impostazioni da compilare.
@@ -78,14 +77,13 @@ Quando consegni, scrivi in due righe: cosa fa l'app, quali servizi di /argo-api/
    che possono aprirla spuntati.
 2. **Chiavi**: se l'app usa Claude, OpenAI o Enable Banking, nella chiave del servizio metti
    l'app in «Usata da».
-3. **Pubblicazione**: per ora la fa Mattia (file in `/srv/apps/<nome>` sulla VPS, vedi
-   GUIDA_VPS.md). Il bottone «Carica l'app» in Argo è in preparazione: docs/PIANO_CARICA_APP.md.
+3. **Pubblicazione**: Applicazioni → Pubblicazione → «Carica l'app» (conferma con la passkey),
+   scegliendo lo .zip o l'.html che ha consegnato Claude. Va online subito su
+   `https://<nome>.safetia.it`; se qualcosa non va, «Torna alla precedente».
 
 ## Da rivedere
 
 - Il modello di Claude da usare: va deciso in base al costo (oggi la scheda lo lascia scegliere).
-- Il percorso `/oauth2/userinfo` e la sessione scaduta vanno provati su un'app vera. Con il
-  piano A le chiamate da JavaScript riceveranno un 401 vero invece del rimando al login, e la
-  regola 2 si semplifica.
+- Il percorso `/oauth2/userinfo` e il 401 a sessione scaduta vanno provati su un'app vera.
 - Se un'app ha bisogno di dati condivisi tra colleghi, questa scheda non basta: serve un
   piccolo server, da progettare caso per caso.

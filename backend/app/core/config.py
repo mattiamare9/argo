@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import SecretStr
@@ -32,6 +33,11 @@ class Settings(BaseSettings):
 
     # Chiave Fernet (base64 di 32 byte) che cifra i segreti delle applicazioni.
     secrets_key: SecretStr | None = None
+
+    # App interne statiche caricate dalla dashboard (modulo applications, site.py): cartella
+    # condivisa col proxy (che la serve su <slug>.<apps_parent_domain>). Senza: caricamento spento.
+    apps_dir: Path | None = None
+    apps_parent_domain: str | None = None
 
     # Uno snapshot con almeno questo numero di disattivazioni attende conferma (ADR-020).
     mass_deactivation_threshold: int = 3

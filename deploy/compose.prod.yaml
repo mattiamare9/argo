@@ -72,7 +72,14 @@ services:
   api:
     image: ghcr.io/mattiamare9/argo-backend:${ARGO_IMAGE_TAG:-main}
     build: ../backend
-    environment: *backend-env
+    environment:
+      <<: *backend-env
+      # App interne caricate dalla dashboard (Applicazioni → Pubblicazione): la stessa
+      # cartella che il proxy serve. Deve essere scrivibile dall'utente 10001 del container.
+      ARGO_APPS_DIR: /srv/apps
+      ARGO_APPS_PARENT_DOMAIN: ${ARGO_APPS_PARENT_DOMAIN:-}
+    volumes:
+      - ${APPS_STATIC_DIR:-/srv/apps}:/srv/apps
     networks: [edge, backend]
     depends_on:
       migrate:

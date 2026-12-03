@@ -35,6 +35,17 @@ http://{$ARGO_DOMAIN} {
 	}
 }
 
+# Il proxy principale chiede qui se un indirizzo è un'app interna, prima di farne il
+# certificato (on_demand_tls). Solo dalla rete Docker: "argo" è l'alias su quella rete.
+http://argo {
+	handle /api/portal/tls-ok {
+		reverse_proxy api:8000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	respond 404
+}
+
 http://{$ARGO_AUTH_DOMAIN} {
 	encode zstd gzip
 	header -Server

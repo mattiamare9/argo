@@ -428,6 +428,30 @@ segnaletica.safetia.it {
 
 L'identificativo dopo `app-` deve essere lo stesso di Argo: è il nome del gruppo.
 
+### App interne caricate da Argo (senza toccare la VPS)
+
+Il modo normale per le app statiche (HTML e JavaScript, come quelle fatte con Claude Desktop
+seguendo [ISTRUZIONI_APP_CLAUDE.md](ISTRUZIONI_APP_CLAUDE.md)): **Applicazioni →
+Pubblicazione → Carica l'app**, con conferma passkey. Lo fanno titolare e amministratore.
+Serve solo che l'app esista come «App interna» e che il suo sottodominio punti alla VPS.
+Niente file in `sites/` e niente riavvii: il proxy ha una regola unica per `<slug>.safetia.it`
+e chiede ad Argo il permesso prima di creare il certificato. Le app con un `sites/<slug>.caddy`
+(segnaletica, che arriva dal CI di pev-app) restano come sono: Argo le mostra «Pubblicate da
+GitHub» e non le tocca.
+
+Come stanno i file: `/srv/apps/<slug>` è un link alla versione online in
+`/srv/apps/.releases/<slug>/`, dove resta anche la precedente (bottone «Torna alla
+precedente»). Dettagli e scelte: [PIANO_CARICA_APP.md](PIANO_CARICA_APP.md).
+
+**Una volta sola** (sulla VPS di Safetia fatto il 3 dicembre 2026):
+
+```bash
+chown 10001:10001 /srv/apps                       # l'API di Argo (utente 10001) ci scrive
+echo "ARGO_APPS_PARENT_DOMAIN=safetia.it" >> ~/argo/deploy/.env.prod
+# dopo il deploy di Argo con questa versione:
+cd ~/argo/deploy/proxy && docker compose up -d --force-recreate caddy
+```
+
 ### Chiavi delle API per le app (Claude, OpenAI/Whisper, Enable Banking)
 
 Le app non contengono più le chiavi: chiamano Argo, che controlla chi è e aggiunge la chiave.

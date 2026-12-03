@@ -1,5 +1,8 @@
+import asyncio
 import uuid
+from dataclasses import asdict
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy.exc import IntegrityError
@@ -8,12 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import secrets
 from app.core.config import Settings
 from app.modules import audit
-from app.modules.applications import repository
+from app.modules.applications import repository, site
 from app.modules.applications.models import Application, ApplicationRole
 from app.modules.applications.schemas import (
     ApplicationCreate,
     ApplicationOut,
     ApplicationUpdate,
+    SiteOut,
 )
 
 
@@ -203,3 +207,78 @@ async def delete(db: AsyncSession, application_id: uuid.UUID, *, actor: str) -> 
     await _audit(db, actor, "application.delete", app, {"name": app.name})
     await db.delete(app)
     await db.commit()
+
+
+# --- Pubblicazione delle app interne statiche (site.py) ---
+
+
+class SiteUnavailable(Exception):
+    """Questa installazione non ha la cartella delle app (ARGO_APPS_DIR)."""
+
+
+async def _internal_app(db: AsyncSession, application_id: uuid.UUID) -> Application:
+    app = await repository.get(db, application_id)
+    if app is None:
+        raise ApplicationNotFound(str(application_id))
+    if app.connector != "sso":
+        raise InvalidApplication("Si pubblicano solo le app interne")
+    return app
+
+
+def _site_out(settings: Settings, slug: str) -> SiteOut:
+    if settings.apps_dir is None:
+        return SiteOut(configured=False, source="none", current=None, previous=None)
+    found = site.status(settings.apps_dir, slug)
+    return SiteOut(
+        configured=True,
+        source=found.source,
+        current=asdict(found.current) if found.current else None,
+        previous=asdict(found.previous) if found.previous else None,
+    )
+
+
+async def site_status(db: AsyncSession, settings: Settings, application_id: uuid.UUID) -> SiteOut:
+    app = await _internal_app(db, application_id)
+    return _site_out(settings, app.slug)
+
+
+async def publish_site(
+    db: AsyncSession,
+    settings: Settings,
+    application_id: uuid.UUID,
+    upload: Path,
+    filename: str,
+    *,
+    actor: str,
+) -> SiteOut:
+    app = await _internal_app(db, application_id)
+    if settings.apps_dir is None:
+        raise SiteUnavailable()
+    release = await asyncio.to_thread(
+        site.publish, settings.apps_dir, app.slug, upload, filename, actor=actor
+    )
+    # Prima pubblicazione: l'indirizzo del portale è quello che il proxy serve.
+    if not app.config.get("url") and settings.apps_parent_domain:
+        app.config = {**app.config, "url": f"https://{app.slug}.{settings.apps_parent_domain}"}
+    await _audit(
+        db,
+        actor,
+        "application.site.publish",
+        app,
+        {"release": release.id, "filename": release.filename, "size": release.size,
+         "files": release.files, "sha256": release.sha256},
+    )  # fmt: skip
+    await db.commit()
+    return _site_out(settings, app.slug)
+
+
+async def rollback_site(
+    db: AsyncSession, settings: Settings, application_id: uuid.UUID, *, actor: str
+) -> SiteOut:
+    app = await _internal_app(db, application_id)
+    if settings.apps_dir is None:
+        raise SiteUnavailable()
+    release = await asyncio.to_thread(site.rollback, settings.apps_dir, app.slug)
+    await _audit(db, actor, "application.site.rollback", app, {"release": release.id})
+    await db.commit()
+    return _site_out(settings, app.slug)

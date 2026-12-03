@@ -59,3 +59,22 @@ class Portal(BaseModel):
     name: str
     email: str | None
     apps: list[PortalApp]
+
+
+class SiteRelease(BaseModel):
+    id: str
+    published_at: datetime
+    published_by: str
+    filename: str
+    size: int
+    files: int
+    sha256: str
+
+
+class SiteOut(BaseModel):
+    """Pubblicazione di un'app interna statica (modulo site.py)."""
+
+    configured: bool  # False: questa installazione non ha la cartella delle app
+    source: Literal["none", "argo", "external"]
+    current: SiteRelease | None
+    previous: SiteRelease | None

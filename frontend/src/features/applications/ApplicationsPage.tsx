@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useMe } from "@/features/auth/api"
+import { Publishing } from "@/features/applications/Publishing"
 import { useRoles, type Role } from "@/features/employees/roles"
 import { apiGet, apiPost, ApiError } from "@/lib/api"
 
@@ -79,6 +80,10 @@ export function ApplicationsPage() {
           apps={apps.data.filter((a) => a.connector === "sso")}
           isAdmin={isAdmin}
         />
+      )}
+
+      {apps.data && (
+        <Publishing apps={apps.data.filter((a) => a.connector === "sso")} />
       )}
 
       {apps.isPending ? (
