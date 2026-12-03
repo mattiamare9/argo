@@ -147,6 +147,10 @@ services:
       ARGO_BACKEND_CLIENT_SECRET: ${ARGO_BACKEND_CLIENT_SECRET:?}
       ARGO_DASHBOARD_CLIENT_SECRET: ${ARGO_DASHBOARD_CLIENT_SECRET:?}
       ARGO_PUBLIC_URL: https://${ARGO_DOMAIN}
+      # Portale delle app: link della mail di benvenuto e della pagina "account aggiornato".
+      ARGO_APPS_URL: https://${ARGO_APPS_DOMAIN:?}
+      # Il listener "email" del realm manda solo il benvenuto (passkey registrata).
+      KC_SPI_EVENTS_LISTENER__EMAIL__INCLUDE_EVENTS: UPDATE_CREDENTIAL
       ARGO_SMTP_HOST: ${ARGO_SMTP_HOST:?}
       ARGO_SMTP_PORT: ${ARGO_SMTP_PORT:-587}
       ARGO_SMTP_FROM: ${ARGO_SMTP_FROM:?}

@@ -38,6 +38,10 @@ services:
       ARGO_DASHBOARD_CLIENT_SECRET: ${ARGO_DASHBOARD_CLIENT_SECRET:?imposta ARGO_DASHBOARD_CLIENT_SECRET}
       # Sostituiti nel realm all'import (deploy/keycloak/argo-realm.json).
       ARGO_PUBLIC_URL: http://localhost:5173
+      # Portale delle app: link della mail di benvenuto e della pagina "account aggiornato".
+      ARGO_APPS_URL: ${ARGO_APPS_URL:-http://localhost:5173}
+      # Il listener "email" del realm manda solo il benvenuto (passkey registrata).
+      KC_SPI_EVENTS_LISTENER__EMAIL__INCLUDE_EVENTS: UPDATE_CREDENTIAL
       ARGO_SMTP_HOST: mailpit
       ARGO_SMTP_PORT: "1025"
       ARGO_SMTP_FROM: argo@localhost

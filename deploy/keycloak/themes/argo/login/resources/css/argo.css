@@ -250,3 +250,6 @@ body,
   flex: 1;
   border-top: 1px solid var(--argo-hair);
 }
+
+/* Pagina "account aggiornato" (info.ftl): stacco tra il messaggio e il bottone del portale. */
+#kc-info-message .pf-v5-c-button { margin-top: 1rem; }

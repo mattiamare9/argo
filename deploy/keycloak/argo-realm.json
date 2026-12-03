@@ -87,6 +87,7 @@
       }
     }
   ],
+  "eventsListeners": ["jboss-logging", "email"],
   "smtpServer": {
     "host": "${ARGO_SMTP_HOST}",
     "port": "${ARGO_SMTP_PORT}",
