@@ -452,6 +452,13 @@ echo "ARGO_APPS_PARENT_DOMAIN=safetia.it" >> ~/argo/deploy/.env.prod
 cd ~/argo/deploy/proxy && docker compose up -d --force-recreate caddy
 ```
 
+### Sopralluogo (sopralluogo.safetia.it)
+
+PWA nel repository `mattiamare9/sopralluoghi`: a ogni push su `main` la sua GitHub Action
+sincronizza `app/` in `/srv/apps/sopralluogo` con una chiave che può solo quello (`rrsync` in
+`/root/.ssh/authorized_keys`, segreti `SOPRALLUOGO_SSH_KEY` e `VPS_KNOWN_HOSTS`). In Argo risulta
+«Pubblicata da GitHub». Chiavi in Argo con "Usata da: sopralluogo": Claude, OpenAI, Google Places.
+
 ### Chiavi delle API per le app (Claude, OpenAI/Whisper, Enable Banking, Microsoft Graph, CM.com)
 
 Le app non contengono più le chiavi: chiamano Argo, che controlla chi è e aggiunge la chiave.

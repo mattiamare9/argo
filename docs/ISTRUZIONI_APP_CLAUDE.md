@@ -46,6 +46,8 @@ accessi aziendali. Rispetta queste regole senza eccezioni.
     Microsoft Graph: fetch("/argo-api/graph/v1.0/users/<casella>/contacts")
                      (token app-only creato da Argo: /me non esiste, usa
                      /users/<casella>/...; la casella te la dice chi gestisce Argo)
+    Google Places:   fetch("/argo-api/google/v1/places:searchNearby", { method: "POST",
+                       headers: { "content-type": "application/json", "X-Goog-FieldMask": "..." }, ... })
     CM.com (SMS):    fetch("/argo-api/cm/v1.0/message", { method: "POST", ... })
                      (il product token lo mette Argo: non metterlo nel corpo)
 - Senza intestazioni x-api-key, Authorization o X-CM-PRODUCTTOKEN: le toglie comunque Argo.
