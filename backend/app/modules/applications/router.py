@@ -192,7 +192,12 @@ async def my_apps(request: Request, db: AsyncSession = Depends(get_db)) -> Porta
         if a.connector == "sso" and f"app-{a.slug}" in groups
     ]
     cards = [
-        PortalApp(slug=a.slug, name=a.name, url=(a.config or {}).get("url") or None)
+        PortalApp(
+            slug=a.slug,
+            name=a.name,
+            url=(a.config or {}).get("url") or None,
+            apk_url=(a.config or {}).get("apk_url") or None,
+        )
         for a in sorted(apps, key=lambda a: a.name.lower())
     ]
     # Chi gestisce gli accessi trova anche Argo (ruoli dal mapper "roles" del portinaio).

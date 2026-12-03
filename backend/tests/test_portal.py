@@ -18,7 +18,10 @@ def userinfo(request: httpx.Request) -> httpx.Response:
 
 async def test_portal_lists_only_my_enabled_internal_apps(api, session) -> None:
     api._transport.app.state.http = httpx.AsyncClient(transport=httpx.MockTransport(userinfo))
-    url = {"url": "https://segnaletica.safetia.it"}
+    url = {
+        "url": "https://segnaletica.safetia.it",
+        "apk_url": "https://segnaletica.safetia.it/android/",
+    }
     session.add_all(
         [
             Application(slug="segnaletica", name="Segnaletica", connector="sso", config=url),
@@ -38,7 +41,12 @@ async def test_portal_lists_only_my_enabled_internal_apps(api, session) -> None:
         "name": "Mario Rossi",
         "email": "m@x.it",
         "apps": [
-            {"slug": "segnaletica", "name": "Segnaletica", "url": "https://segnaletica.safetia.it"}
+            {
+                "slug": "segnaletica",
+                "name": "Segnaletica",
+                "url": "https://segnaletica.safetia.it",
+                "apk_url": "https://segnaletica.safetia.it/android/",
+            }
         ],
     }
 

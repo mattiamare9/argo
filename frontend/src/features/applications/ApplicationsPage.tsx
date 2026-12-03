@@ -23,7 +23,7 @@ type Application = {
   slug: string
   name: string
   connector: Connector
-  config: { base_url?: string; notes?: string; url?: string }
+  config: { base_url?: string; notes?: string; url?: string; apk_url?: string }
   has_secret: boolean
   enabled: boolean
   roles: string[]

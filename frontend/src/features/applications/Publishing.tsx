@@ -1,5 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import { ExternalLinkIcon, LockKeyholeIcon, UploadIcon } from "lucide-react"
+import {
+  ExternalLinkIcon,
+  LockKeyholeIcon,
+  SmartphoneIcon,
+  UploadIcon,
+} from "lucide-react"
 import { useRef, useState } from "react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -27,7 +32,7 @@ export type InternalApp = {
   slug: string
   name: string
   enabled: boolean
-  config: { url?: string }
+  config: { url?: string; apk_url?: string }
 }
 
 const CONFIRM_URL = "/api/auth/login?next=/applicazioni&confirm=1"
@@ -230,6 +235,17 @@ function SiteRow({ app, confirmed }: { app: InternalApp; confirmed: boolean }) {
           >
             Apri
             <ExternalLinkIcon aria-hidden />
+          </a>
+        )}
+        {app.config.apk_url && (
+          <a
+            href={app.config.apk_url}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            App Android
+            <SmartphoneIcon aria-hidden />
           </a>
         )}
         {data?.previous && !external && (

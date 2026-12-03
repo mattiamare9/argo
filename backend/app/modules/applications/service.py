@@ -34,7 +34,7 @@ class InvalidApplication(ValueError):
 
 
 # Chiavi di config ammesse per connettore (solo dati non segreti).
-CONFIG_KEYS = {"manual": {"notes"}, "scim": {"base_url"}, "sso": {"url", "notes"}}
+CONFIG_KEYS = {"manual": {"notes"}, "scim": {"base_url"}, "sso": {"url", "notes", "apk_url"}}
 
 
 def validate_config(connector: str, config: dict[str, Any]) -> None:

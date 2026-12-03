@@ -51,6 +51,8 @@ class PortalApp(BaseModel):
     slug: str
     name: str
     url: str | None  # None: indirizzo non ancora impostato in Argo
+    # Stessa app anche come APK Android (stesso permesso, dati separati sul telefono).
+    apk_url: str | None = None
 
 
 class Portal(BaseModel):
