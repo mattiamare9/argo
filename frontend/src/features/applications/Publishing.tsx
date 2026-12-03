@@ -162,6 +162,10 @@ function SiteRow({ app, confirmed }: { app: InternalApp; confirmed: boolean }) {
       setError(`Il file supera i ${MAX_MB} MB`)
       return
     }
+    // Ogni riga ha il suo bottone: si conferma per non mettere un'app al posto di un'altra.
+    const where = app.config.url ? ` (${app.config.url})` : ""
+    if (!window.confirm(`Pubblicare «${file.name}» come ${app.name}${where}?`))
+      return
     setProgress(0)
     run(() => upload(url, file, setProgress), "Nuova versione online.")
   }
