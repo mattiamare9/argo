@@ -139,6 +139,7 @@ async def test_full_login_creates_session(client, idp, session) -> None:
         "email": "mario@example.com",
         "roles": ["iam-admin"],
         "confirmed_until": None,
+        "portal_url": None,
     }
     actions = (await session.scalars(select(AuditEvent.action))).all()
     assert "auth.login" in actions

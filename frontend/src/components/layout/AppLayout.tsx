@@ -1,5 +1,6 @@
 import {
   AppWindowIcon,
+  ArrowUpRightIcon,
   BookOpenTextIcon,
   KeyRoundIcon,
   FileSpreadsheetIcon,
@@ -30,7 +31,8 @@ const NAV_ITEMS = [
 ]
 
 export function AppLayout() {
-  const isAdmin = useMe().data?.roles.includes("iam-admin") ?? false
+  const me = useMe().data
+  const isAdmin = me?.roles.includes("iam-admin") ?? false
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b bg-card px-4 py-3 md:sticky md:top-0 md:h-screen md:w-52 md:flex-col md:flex-nowrap md:items-stretch md:justify-start md:gap-6 md:border-r md:border-b-0 md:py-5">
@@ -60,6 +62,17 @@ export function AppLayout() {
                 {item.label}
               </NavLink>
             )
+          )}
+          {me?.portal_url && (
+            <div className="shrink-0 md:mt-2 md:border-t md:pt-2">
+              <a
+                href={me.portal_url}
+                className="flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <ArrowUpRightIcon aria-hidden className="size-4" />
+                Le tue app
+              </a>
+            </div>
           )}
         </nav>
         <UserMenu />

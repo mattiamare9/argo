@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     # condivisa col proxy (che la serve su <slug>.<apps_parent_domain>). Senza: caricamento spento.
     apps_dir: Path | None = None
     apps_parent_domain: str | None = None
+    # Portale delle app (app.<dominio>): link "Le tue app" nella dashboard.
+    portal_url: str | None = None
 
     # Uno snapshot con almeno questo numero di disattivazioni attende conferma (ADR-020).
     mass_deactivation_threshold: int = 3

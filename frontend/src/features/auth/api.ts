@@ -10,6 +10,7 @@ export type Me = {
   email: string | null
   roles: Role[]
   confirmed_until: string | null // finestra aperta da una conferma con passkey
+  portal_url: string | null // portale delle app (app.<dominio>)
 }
 
 export function useMe() {

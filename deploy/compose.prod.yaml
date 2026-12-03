@@ -9,6 +9,7 @@ x-backend-env: &backend-env
   # Ruolo applicativo senza privilegi sullo schema (deploy/postgres/prod-init.sh).
   ARGO_DATABASE_URL: postgresql+asyncpg://argo_app:${ARGO_APP_DB_PASSWORD:?}@postgres:5432/iam_db
   ARGO_PUBLIC_URL: https://${ARGO_DOMAIN}
+  ARGO_PORTAL_URL: https://${ARGO_APPS_DOMAIN:?}
   # Rete interna per Admin API e token; URL pubblico per il browser e l'issuer dei token.
   ARGO_KEYCLOAK_URL: http://keycloak:8080
   ARGO_KEYCLOAK_PUBLIC_URL: https://${ARGO_AUTH_DOMAIN}

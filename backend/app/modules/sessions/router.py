@@ -23,6 +23,7 @@ class Me(BaseModel):
     email: str | None
     roles: list[str]
     confirmed_until: datetime | None  # finestra aperta dall'ultima conferma con passkey
+    portal_url: str | None = None  # il portale delle app, se configurato
 
 
 class LogoutResult(BaseModel):
@@ -107,8 +108,9 @@ async def callback(
 
 
 @router.get("/me")
-async def me(user: CurrentUser = Depends(current_user)) -> Me:
+async def me(request: Request, user: CurrentUser = Depends(current_user)) -> Me:
     return Me(
+        portal_url=request.app.state.settings.portal_url,
         username=user.username,
         display_name=user.display_name,
         email=user.email,

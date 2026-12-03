@@ -37,6 +37,7 @@ export function DashboardPage() {
       </section>
 
       <section className="flex flex-col gap-3 px-4 pt-8 pb-8 md:px-12 md:pt-14">
+        <ArgoMeaning />
         {loading ? (
           <Skeleton className="h-14 w-full max-w-lg" />
         ) : (
@@ -77,5 +78,23 @@ export function DashboardPage() {
         </section>
       </div>
     </div>
+  )
+}
+
+/** Il nome per esteso: le iniziali in evidenza, piccolo sopra il titolo. */
+function ArgoMeaning() {
+  const words = ["Accessi", "Ruoli", "Governance", "Operazioni"]
+  return (
+    <p className="text-sm text-muted-foreground">
+      <span className="font-semibold text-foreground">Argo</span>
+      <span aria-hidden> · </span>
+      {words.map((word, i) => (
+        <span key={word}>
+          {i > 0 && ", "}
+          <span className="font-semibold text-line">{word[0]}</span>
+          {word.slice(1)}
+        </span>
+      ))}
+    </p>
   )
 }
