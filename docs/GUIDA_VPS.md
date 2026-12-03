@@ -460,7 +460,10 @@ Le app non contengono più le chiavi: chiamano Argo, che controlla chi è e aggi
    usano. Per Enable Banking: ID applicazione e il contenuto del file `.pem`. Per Microsoft
    Graph: ID del tenant, ID applicazione e segreto client di un'app registrata in Entra ID con
    permessi di tipo **Applicazione** (es. `Contacts.Read`, `Mail.Send`) e consenso
-   amministratore; Argo chiede da sé il token a Microsoft. Per CM.com: il product token.
+   amministratore; Argo chiede da sé il token a Microsoft. Serve anche la **casella**: con i
+   permessi "Applicazione" la chiave varrebbe per tutte le caselle dell'azienda, Argo lascia
+   passare solo `/users/<casella>/…` (niente `/me`, `/users`, `$batch`). Il limite in Exchange
+   (Application Access Policy) resta consigliato in più. Per CM.com: il product token.
    Ogni app usa una sola chiave per servizio.
 2. Nell'app si cambia solo l'indirizzo del servizio, la chiave si toglie:
    - **webapp dietro il portinaio** (es. sopralluogo): `https://api.anthropic.com/v1/messages`

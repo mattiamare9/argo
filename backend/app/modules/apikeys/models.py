@@ -22,6 +22,8 @@ class ApiKey(Base):
     # Enable Banking e Microsoft Graph: ID dell'applicazione registrata presso il servizio.
     client_id: Mapped[str | None] = mapped_column(String(200))
     tenant_id: Mapped[str | None] = mapped_column(String(100))  # Microsoft Graph: tenant
+    # Microsoft Graph: l'unica casella che le app possono toccare (il ponte rifiuta le altre).
+    mailbox: Mapped[str | None] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_by: Mapped[str] = mapped_column(String(200))

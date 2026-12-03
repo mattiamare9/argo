@@ -18,6 +18,7 @@ class ApiKeyIn(BaseModel):
     provider: Provider | None = None
     client_id: str | None = Field(default=None, max_length=200)
     tenant_id: str | None = Field(default=None, max_length=100)
+    mailbox: str | None = Field(default=None, max_length=200)
 
 
 class ApiKeyUpdate(BaseModel):
@@ -32,6 +33,7 @@ class ApiKeyUpdate(BaseModel):
     provider: Provider | None = None
     client_id: str | None = Field(default=None, max_length=200)
     tenant_id: str | None = Field(default=None, max_length=100)
+    mailbox: str | None = Field(default=None, max_length=200)
 
 
 class ApiKeyOut(BaseModel):
@@ -47,5 +49,6 @@ class ApiKeyOut(BaseModel):
     provider: Provider | None
     client_id: str | None
     tenant_id: str | None
+    mailbox: str | None
     updated_at: datetime
     updated_by: str

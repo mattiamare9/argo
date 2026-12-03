@@ -179,6 +179,7 @@ async def send(
     body: bytes,
 ) -> httpx.Response:
     """Richiesta al servizio con la chiave al posto del token; risposta in streaming."""
+    check_scope(key, path)
     try:
         auth = await credentials(http, settings, key)
     except secrets.SecretsError as exc:
@@ -193,6 +194,30 @@ async def send(
         return await http.send(request, stream=True)
     except httpx.HTTPError as exc:
         raise RelayError(502, f"{key.provider} non raggiungibile") from exc
+
+
+def check_scope(key: ApiKey, path: str) -> None:
+    """Graph: solo /v1.0|beta/users/<casella della chiave>/…; tutto il resto è rifiutato.
+
+    Senza questo, con i permessi "Applicazione" un'app potrebbe leggere o inviare da qualunque
+    casella dell'azienda (altri utenti, /me, /users, $batch che contiene altre richieste).
+    """
+    if key.provider != "graph":
+        return
+    parts = path.split("/")
+    allowed = (
+        key.mailbox is not None
+        and len(parts) >= 3
+        and parts[0] in ("v1.0", "beta")
+        and parts[1].lower() == "users"
+        and parts[2].lower() == key.mailbox
+        and not any(p in (".", "..") or "\\" in p for p in parts)
+    )
+    if not allowed:
+        raise RelayError(
+            403,
+            f"La chiave «{key.name}» vale solo per la casella {key.mailbox or '(non impostata)'}",
+        )
 
 
 def response_headers(response: httpx.Response) -> dict[str, str]:

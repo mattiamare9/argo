@@ -41,6 +41,7 @@ type ApiKey = {
   provider: Provider | null
   client_id: string | null
   tenant_id: string | null
+  mailbox: string | null
   updated_at: string
   updated_by: string
 }
@@ -248,7 +249,7 @@ function KeyRow({
           )}
           <span className="text-sm text-muted-foreground">
             {apiKey.provider &&
-              `Le app la usano tramite Argo: ${PROVIDERS[apiKey.provider]}${apiKey.client_id ? ` (ID ${apiKey.client_id})` : ""} · dall'app: /argo-api/${apiKey.provider}/… · `}
+              `Le app la usano tramite Argo: ${PROVIDERS[apiKey.provider]}${apiKey.client_id ? ` (ID ${apiKey.client_id})` : ""}${apiKey.mailbox ? ` · solo la casella ${apiKey.mailbox}` : ""} · dall'app: /argo-api/${apiKey.provider}/… · `}
             {apiKey.used_by.length > 0
               ? `Usata da: ${apiKey.used_by.map(appName).join(", ")}`
               : "Nessuna app indicata"}{" "}
@@ -372,6 +373,7 @@ function NewKeyForm({ apps }: { apps: App[] }) {
         provider: provider || null,
         client_id: String(form.get("client_id") ?? "").trim() || null,
         tenant_id: String(form.get("tenant_id") ?? "").trim() || null,
+        mailbox: String(form.get("mailbox") ?? "").trim() || null,
       },
       {
         onSuccess: () => {
@@ -454,6 +456,21 @@ function NewKeyForm({ apps }: { apps: App[] }) {
                   Tutti e due nella pagina dell&apos;app registrata in Microsoft
                   Entra ID («Panoramica»). Argo chiede da sé il token a
                   Microsoft.
+                </FieldDescription>
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="key-mailbox">Casella</FieldLabel>
+                <Input
+                  id="key-mailbox"
+                  name="mailbox"
+                  type="email"
+                  required
+                  maxLength={200}
+                  placeholder="scadenze@safetia.it"
+                />
+                <FieldDescription>
+                  Le app potranno leggere e scrivere solo da questa casella:
+                  Argo rifiuta le chiamate verso le altre.
                 </FieldDescription>
               </Field>
             </>

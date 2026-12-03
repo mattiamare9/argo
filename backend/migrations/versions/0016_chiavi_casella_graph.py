@@ -1,0 +1,23 @@
+"""Chiavi: casella a cui una chiave Microsoft Graph è limitata (controllo nel ponte).
+
+Revision ID: 0016
+Revises: 0015
+"""
+
+from collections.abc import Sequence
+
+import sqlalchemy as sa
+from alembic import op
+
+revision: str = "0016"
+down_revision: str | Sequence[str] | None = "0015"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
+
+
+def upgrade() -> None:
+    op.add_column("api_keys", sa.Column("mailbox", sa.String(length=200), nullable=True))
+
+
+def downgrade() -> None:
+    op.drop_column("api_keys", "mailbox")

@@ -203,10 +203,14 @@ async def test_graph_gets_an_app_only_token_and_cm_its_product_token(api, login_
         "/api/keys", json=graph | {"client_id": "app-1", "tenant_id": "x/../y"}, headers=CSRF
     )
     assert bad.status_code == 409
+    ids = {"client_id": "app-1", "tenant_id": "tenant-1"}
+    no_box = await api.post("/api/keys", json=graph | ids, headers=CSRF)
+    assert no_box.status_code == 409 and "casella" in no_box.json()["detail"]
     created = await api.post(
-        "/api/keys", json=graph | {"client_id": "app-1", "tenant_id": "tenant-1"}, headers=CSRF
+        "/api/keys", json=graph | ids | {"mailbox": "Scadenze@x.it"}, headers=CSRF
     )
     assert created.status_code == 201 and created.json()["tenant_id"] == "tenant-1"
+    assert created.json()["mailbox"] == "scadenze@x.it"
     cm = {"name": "CM", "provider": "cm", "value": "cm-product-token", "used_by": ["sopralluogo"]}
     assert (await api.post("/api/keys", json=cm, headers=CSRF)).status_code == 201
 
@@ -223,6 +227,24 @@ async def test_graph_gets_an_app_only_token_and_cm_its_product_token(api, login_
     assert sent.headers["authorization"] == "Bearer GRAPH-TOKEN"
     assert "x-cm-producttoken" not in sent.headers  # quello del chiamante non passa mai
 
+    calls_before = len(fake.seen)
+    for path in (
+        "v1.0/me/contacts",
+        "v1.0/users/ceo@x.it/sendMail",
+        "v1.0/users",
+        "v1.0/$batch",
+        "v1.0/users/scadenze@x.it.evil/contacts",
+        "v1.0/users/scadenze@x.it/../ceo@x.it/contacts",
+    ):
+        blocked = await api.post(f"/api/relay/sopralluogo/graph/{path}", json={}, headers=mario)
+        assert blocked.status_code == 403, path
+        assert "scadenze@x.it" in blocked.json()["detail"]
+    assert len(fake.seen) == calls_before  # niente è arrivato a Microsoft
+    sent_mail = await api.post(
+        "/api/relay/sopralluogo/graph/v1.0/users/SCADENZE@x.it/sendMail", json={}, headers=mario
+    )
+    assert sent_mail.status_code == 200
+
     sms = await api.post("/api/relay/sopralluogo/cm/v1.0/message", json={}, headers=mario)
     assert sms.status_code == 200
     sent = fake.seen[-1]
@@ -232,7 +254,9 @@ async def test_graph_gets_an_app_only_token_and_cm_its_product_token(api, login_
 
     relay._graph_tokens.clear()
     fake.refuse = True
-    refused = await api.get("/api/relay/sopralluogo/graph/v1.0/me", headers=mario)
+    refused = await api.get(
+        "/api/relay/sopralluogo/graph/v1.0/users/scadenze@x.it/contacts", headers=mario
+    )
     assert refused.status_code == 502
     assert "Invalid client secret" in refused.json()["detail"]
     assert "segreto-graph" not in refused.text
