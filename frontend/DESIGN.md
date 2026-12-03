@@ -297,7 +297,8 @@ attributo `data-brand` su `<html>`, impostato da `public/theme.js` prima del pri
 - Bottoni e link su chiaro: **#C8421A** (bianco sopra 4.9:1). In scuro l'arancio pieno con testo
   scuro sopra (5.1:1).
 - Neutri grigi nel tono del #4C4C4E (sfondo #f4f4f5, testo #262628, secondario #5c5c60).
-- Logo: `public/safetia.svg`, gli stessi tracciati del PDF rev.02 con i colori del PNG;
-  `safetia-dark.svg` per lo sfondo scuro (lettere chiare). Il tesserino di Argo nei colori
-  Safetia è `argo-safetia.svg`.
+- Argo mostra solo il suo tesserino, nei colori Safetia (`argo-safetia.svg`). Il logo SafetIA
+  (vettoriale, `deploy/proxy/portal/safetia.svg`: tracciati del PDF rev.02 con i colori del PNG;
+  `safetia-dark.svg` per lo scuro) sta solo nel portale app.safetia.it; il quadrato arancio
+  (`safetia-mark.svg`, stesso file ritagliato) è l'icona della sua scheda. Le email hanno il PNG.
 - Gli stessi colori valgono, senza scelta, per il portale app.safetia.it, il login e le email.

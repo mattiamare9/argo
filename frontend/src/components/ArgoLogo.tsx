@@ -14,33 +14,12 @@ export function ArgoLogo({ className }: { className?: string }) {
   )
 }
 
-/** In testa alla barra: col tema Safetia il logo dell'azienda sopra il nome di Argo. */
+/** In testa alla barra: il tesserino di Argo (nei colori del tema) e il nome. */
 export function BrandMark() {
-  const brand = useCurrentBrand()
-  if (brand === "argo")
-    return (
-      <span className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
-        <ArgoLogo />
-        Argo
-      </span>
-    )
   return (
-    <span className="flex flex-col gap-2">
-      {/* In scuro le lettere grigie diventano chiare: stesso logo, leggibile sul fondo scuro. */}
-      <img
-        src="/safetia.svg"
-        alt="SafetIA"
-        className="hidden w-36 md:block dark:md:hidden"
-      />
-      <img
-        src="/safetia-dark.svg"
-        alt="SafetIA"
-        className="hidden w-36 dark:md:block"
-      />
-      <span className="flex items-center gap-2 text-lg font-bold tracking-tight">
-        <ArgoLogo className="size-6" />
-        Argo
-      </span>
+    <span className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+      <ArgoLogo />
+      Argo
     </span>
   )
 }
