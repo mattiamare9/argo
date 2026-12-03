@@ -19,7 +19,9 @@ class ApiKey(Base):
     used_by: Mapped[list[str]] = mapped_column(JSONB, default=list)  # slug delle app
     # Servizio raggiungibile dalle app tramite il ponte (relay.py); None = solo archivio.
     provider: Mapped[str | None] = mapped_column(String(20))
-    client_id: Mapped[str | None] = mapped_column(String(200))  # Enable Banking: ID applicazione
+    # Enable Banking e Microsoft Graph: ID dell'applicazione registrata presso il servizio.
+    client_id: Mapped[str | None] = mapped_column(String(200))
+    tenant_id: Mapped[str | None] = mapped_column(String(100))  # Microsoft Graph: tenant
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_by: Mapped[str] = mapped_column(String(200))

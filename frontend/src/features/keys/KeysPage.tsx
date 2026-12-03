@@ -40,6 +40,7 @@ type ApiKey = {
   used_by: string[]
   provider: Provider | null
   client_id: string | null
+  tenant_id: string | null
   updated_at: string
   updated_by: string
 }
@@ -47,11 +48,13 @@ type ApiKey = {
 type App = { slug: string; name: string; connector: string }
 
 // Servizi che le app chiamano tramite Argo (/argo-api/<servizio>/…): la chiave resta qui.
-type Provider = "claude" | "openai" | "enablebanking"
+type Provider = "claude" | "openai" | "enablebanking" | "graph" | "cm"
 const PROVIDERS: Record<Provider, string> = {
   claude: "Claude (Anthropic)",
   openai: "OpenAI (Whisper, GPT)",
   enablebanking: "Enable Banking",
+  graph: "Microsoft Graph (Outlook: contatti, email)",
+  cm: "CM.com (SMS)",
 }
 const PROVIDER_ITEMS = [
   { value: "", label: "Nessuno: solo da conservare" },
@@ -245,7 +248,7 @@ function KeyRow({
           )}
           <span className="text-sm text-muted-foreground">
             {apiKey.provider &&
-              `Le app la usano tramite Argo: ${PROVIDERS[apiKey.provider]}${apiKey.client_id ? ` (ID ${apiKey.client_id})` : ""} · `}
+              `Le app la usano tramite Argo: ${PROVIDERS[apiKey.provider]}${apiKey.client_id ? ` (ID ${apiKey.client_id})` : ""} · dall'app: /argo-api/${apiKey.provider}/… · `}
             {apiKey.used_by.length > 0
               ? `Usata da: ${apiKey.used_by.map(appName).join(", ")}`
               : "Nessuna app indicata"}{" "}
@@ -368,6 +371,7 @@ function NewKeyForm({ apps }: { apps: App[] }) {
         used_by: form.getAll("used_by").map(String),
         provider: provider || null,
         client_id: String(form.get("client_id") ?? "").trim() || null,
+        tenant_id: String(form.get("tenant_id") ?? "").trim() || null,
       },
       {
         onSuccess: () => {
@@ -423,6 +427,37 @@ function NewKeyForm({ apps }: { apps: App[] }) {
               senza mai vedere la chiave.
             </FieldDescription>
           </Field>
+          {provider === "graph" && (
+            <>
+              <Field>
+                <FieldLabel htmlFor="key-tenant-id">ID del tenant</FieldLabel>
+                <Input
+                  id="key-tenant-id"
+                  name="tenant_id"
+                  required
+                  maxLength={100}
+                  autoComplete="off"
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="key-client-id">
+                  ID applicazione (client)
+                </FieldLabel>
+                <Input
+                  id="key-client-id"
+                  name="client_id"
+                  required
+                  maxLength={200}
+                  autoComplete="off"
+                />
+                <FieldDescription>
+                  Tutti e due nella pagina dell&apos;app registrata in Microsoft
+                  Entra ID («Panoramica»). Argo chiede da sé il token a
+                  Microsoft.
+                </FieldDescription>
+              </Field>
+            </>
+          )}
           {provider === "enablebanking" && (
             <Field>
               <FieldLabel htmlFor="key-client-id">ID applicazione</FieldLabel>
@@ -443,7 +478,11 @@ function NewKeyForm({ apps }: { apps: App[] }) {
             <FieldLabel htmlFor="key-value">
               {provider === "enablebanking"
                 ? "Chiave privata (.pem)"
-                : "Chiave"}
+                : provider === "graph"
+                  ? "Segreto client (il «Valore», non l'ID del segreto)"
+                  : provider === "cm"
+                    ? "Product token"
+                    : "Chiave"}
             </FieldLabel>
             {provider === "enablebanking" ? (
               <textarea

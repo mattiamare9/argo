@@ -31,7 +31,7 @@ accessi aziendali. Rispetta queste regole senza eccezioni.
   «Sessione scaduta» con un bottone che ricarica la pagina (location.reload()): il login
   riparte da solo. Non perdere quello che l'utente stava scrivendo (salvalo prima).
 
-3. CHIAVI DELLE API (Claude, OpenAI/Whisper, Enable Banking)
+3. CHIAVI DELLE API (Claude, OpenAI/Whisper, Enable Banking, Microsoft Graph, CM.com)
 - NON scrivere mai chiavi API nel codice, nei file o in impostazioni da compilare.
   Non chiedere all'utente di incollarne una.
 - Chiama i servizi attraverso Argo, sullo stesso indirizzo dell'app; Argo aggiunge la chiave:
@@ -43,7 +43,12 @@ accessi aziendali. Rispetta queste regole senza eccezioni.
                      (stessa cosa per le altre API OpenAI: /argo-api/openai/v1/...)
     Enable Banking:  fetch("/argo-api/enablebanking/<percorso dell'API>", ...)
                      (l'autenticazione JWT la fa Argo)
-- Senza intestazioni x-api-key o Authorization: le toglie comunque Argo.
+    Microsoft Graph: fetch("/argo-api/graph/v1.0/users/<casella>/contacts")
+                     (token app-only creato da Argo: /me non esiste, usa
+                     /users/<casella>/...; la casella te la dice chi gestisce Argo)
+    CM.com (SMS):    fetch("/argo-api/cm/v1.0/message", { method: "POST", ... })
+                     (il product token lo mette Argo: non metterlo nel corpo)
+- Senza intestazioni x-api-key, Authorization o X-CM-PRODUCTTOKEN: le toglie comunque Argo.
 - Massimo 30 MB per richiesta. Se il servizio risponde 403 con «Nessuna chiave … è
   assegnata all'app», mostra il messaggio così com'è: va sistemato in Argo, pagina Chiavi.
 

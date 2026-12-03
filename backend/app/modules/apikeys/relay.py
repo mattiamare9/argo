@@ -31,13 +31,19 @@ UPSTREAMS = {
     "claude": "https://api.anthropic.com",
     "openai": "https://api.openai.com",
     "enablebanking": "https://api.enablebanking.com",
+    "graph": "https://graph.microsoft.com",
+    "cm": "https://gw.messaging.cm.com",
 }
+GRAPH_TOKEN_URL = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"  # noqa: S105
+# Token di Graph per chiave: (versione della chiave, token, scadenza). Durano ~1 ora.
+_graph_tokens: dict[str, tuple[str, str, float]] = {}
 MAX_BODY = 30 * 1024 * 1024  # Whisper accetta audio fino a 25 MB
 TIMEOUT = httpx.Timeout(600, connect=10)  # risposte lunghe di Claude, trascrizioni
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # Mai verso il servizio esterno: credenziali e cookie di chi chiama, intestazioni dei proxy.
 DROP_REQUEST = {
-    "host", "authorization", "x-api-key", "cookie", "content-length", "connection",
+    "host", "authorization", "x-api-key", "x-cm-producttoken", "cookie", "content-length",
+    "connection",
     "keep-alive", "te", "upgrade", "transfer-encoding", "via", "forwarded", "x-real-ip",
 }  # fmt: skip
 DROP_RESPONSE = {"connection", "keep-alive", "transfer-encoding", "set-cookie"}
@@ -87,12 +93,51 @@ def enable_banking_jwt(pem: str, application_id: str, now: int | None = None) ->
     return f"{signing_input}.{_b64(signature)}"
 
 
-def credentials(settings: Settings, key: ApiKey) -> dict[str, str]:
+async def graph_token(http: httpx.AsyncClient, key: ApiKey, secret: str) -> str:
+    """Token app-only (client credentials) di Microsoft Graph, riusato finché non scade."""
+    version = f"{key.updated_at.isoformat()}"  # chiave cambiata: token nuovo
+    cached = _graph_tokens.get(str(key.id))
+    if cached and cached[0] == version and cached[2] > time.time() + 300:
+        return cached[1]
+    try:
+        response = await http.post(
+            GRAPH_TOKEN_URL.format(tenant=key.tenant_id),
+            data={
+                "grant_type": "client_credentials",
+                "client_id": key.client_id or "",
+                "client_secret": secret,
+                "scope": "https://graph.microsoft.com/.default",
+            },
+            timeout=httpx.Timeout(20),
+        )
+    except httpx.HTTPError as exc:
+        raise RelayError(502, "Microsoft (login) non raggiungibile") from exc
+    body = (
+        response.json()
+        if response.headers.get("content-type", "").startswith("application/json")
+        else {}
+    )
+    if response.status_code != 200 or "access_token" not in body:
+        reason = str(body.get("error_description") or body.get("error") or response.status_code)
+        logger.warning("token Graph rifiutato per la chiave %s: %s", key.name, reason[:300])
+        raise RelayError(
+            502, f"Microsoft ha rifiutato la chiave «{key.name}»: {reason.splitlines()[0][:200]}"
+        )
+    token = body["access_token"]
+    _graph_tokens[str(key.id)] = (version, token, time.time() + int(body.get("expires_in", 3599)))
+    return token
+
+
+async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) -> dict[str, str]:
     value = secrets.decrypt(settings, key.ciphertext)
     if key.provider == "claude":
         return {"x-api-key": value}
     if key.provider == "openai":
         return {"authorization": f"Bearer {value}"}
+    if key.provider == "cm":
+        return {"x-cm-producttoken": value}
+    if key.provider == "graph":
+        return {"authorization": f"Bearer {await graph_token(http, key, value)}"}
     try:
         return {"authorization": f"Bearer {enable_banking_jwt(value, key.client_id or '')}"}
     except ValueError as exc:
@@ -135,7 +180,7 @@ async def send(
 ) -> httpx.Response:
     """Richiesta al servizio con la chiave al posto del token; risposta in streaming."""
     try:
-        auth = credentials(settings, key)
+        auth = await credentials(http, settings, key)
     except secrets.SecretsError as exc:
         raise RelayError(500, "Chiave non leggibile: ARGO_SECRETS_KEY") from exc
     forward = {

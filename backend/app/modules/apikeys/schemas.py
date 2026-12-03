@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 # Servizi raggiungibili dal ponte /api/relay/<app>/<servizio>/... (relay.py).
-Provider = Literal["claude", "openai", "enablebanking"]
+Provider = Literal["claude", "openai", "enablebanking", "graph", "cm"]
 
 
 class ApiKeyIn(BaseModel):
@@ -17,6 +17,7 @@ class ApiKeyIn(BaseModel):
     used_by: list[str] = Field(default_factory=list)
     provider: Provider | None = None
     client_id: str | None = Field(default=None, max_length=200)
+    tenant_id: str | None = Field(default=None, max_length=100)
 
 
 class ApiKeyUpdate(BaseModel):
@@ -30,6 +31,7 @@ class ApiKeyUpdate(BaseModel):
     used_by: list[str] | None = None
     provider: Provider | None = None
     client_id: str | None = Field(default=None, max_length=200)
+    tenant_id: str | None = Field(default=None, max_length=100)
 
 
 class ApiKeyOut(BaseModel):
@@ -44,5 +46,6 @@ class ApiKeyOut(BaseModel):
     used_by: list[str]
     provider: Provider | None
     client_id: str | None
+    tenant_id: str | None
     updated_at: datetime
     updated_by: str

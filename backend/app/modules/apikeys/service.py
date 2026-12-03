@@ -1,3 +1,4 @@
+import re
 import uuid
 from datetime import UTC, datetime
 
@@ -10,6 +11,8 @@ from app.core.config import Settings
 from app.modules import audit
 from app.modules.apikeys.models import ApiKey
 from app.modules.apikeys.schemas import ApiKeyIn, ApiKeyOut, ApiKeyUpdate
+
+TENANT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$")  # GUID o dominio: va nell'URL del login
 
 
 class KeyNotFound(LookupError):
@@ -53,8 +56,15 @@ async def _flush(db: AsyncSession, name: str) -> None:
         raise KeyConflict(f"Esiste già una chiave chiamata «{name}»") from exc
 
 
-def _check_provider(provider: str | None, client_id: str | None, value: str | None) -> None:
-    """Enable Banking firma ogni chiamata: servono l'ID applicazione e la chiave privata PEM."""
+def _check_provider(
+    provider: str | None, client_id: str | None, value: str | None, tenant_id: str | None = None
+) -> None:
+    """Enable Banking firma ogni chiamata: servono l'ID applicazione e la chiave privata PEM.
+    Microsoft Graph: ID applicazione e tenant, il valore è il segreto client."""
+    if provider == "graph" and not (client_id and tenant_id):
+        raise KeyConflict("Per Microsoft Graph servono l'ID del tenant e l'ID dell'applicazione")
+    if provider == "graph" and not TENANT.match(tenant_id or ""):
+        raise KeyConflict("ID del tenant non valido: è un codice come 1a2b3c4d-… o un dominio")
     if provider != "enablebanking":
         return
     if not client_id:
@@ -95,7 +105,8 @@ async def list_keys(db: AsyncSession) -> list[ApiKeyOut]:
 
 async def create(db: AsyncSession, settings: Settings, data: ApiKeyIn, *, actor: str) -> ApiKeyOut:
     client_id = (data.client_id or "").strip() or None
-    _check_provider(data.provider, client_id, data.value.strip())
+    tenant_id = (data.tenant_id or "").strip() or None
+    _check_provider(data.provider, client_id, data.value.strip(), tenant_id)
     key = ApiKey(
         id=uuid.uuid4(),
         name=data.name.strip(),
@@ -105,6 +116,7 @@ async def create(db: AsyncSession, settings: Settings, data: ApiKeyIn, *, actor:
         used_by=sorted(set(data.used_by)),
         provider=data.provider,
         client_id=client_id,
+        tenant_id=tenant_id,
         updated_by=actor,
     )
     await _check_one_key_per_app(db, key)
@@ -135,7 +147,11 @@ async def update(
         key.provider = data.provider
     if "client_id" in changes:
         key.client_id = (data.client_id or "").strip() or None
-    _check_provider(key.provider, key.client_id, data.value.strip() if data.value else None)
+    if "tenant_id" in changes:
+        key.tenant_id = (data.tenant_id or "").strip() or None
+    _check_provider(
+        key.provider, key.client_id, data.value.strip() if data.value else None, key.tenant_id
+    )
     if data.value is not None:
         key.ciphertext = _encrypt(settings, data.value.strip())
         key.hint = _hint(data.value.strip())

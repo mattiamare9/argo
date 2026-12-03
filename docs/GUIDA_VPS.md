@@ -452,16 +452,21 @@ echo "ARGO_APPS_PARENT_DOMAIN=safetia.it" >> ~/argo/deploy/.env.prod
 cd ~/argo/deploy/proxy && docker compose up -d --force-recreate caddy
 ```
 
-### Chiavi delle API per le app (Claude, OpenAI/Whisper, Enable Banking)
+### Chiavi delle API per le app (Claude, OpenAI/Whisper, Enable Banking, Microsoft Graph, CM.com)
 
 Le app non contengono più le chiavi: chiamano Argo, che controlla chi è e aggiunge la chiave.
 
 1. In Argo → Chiavi → "Aggiungi": scegli il **Servizio** e spunta in "Usata da" le app che lo
-   usano. Per Enable Banking: ID applicazione e il contenuto del file `.pem`.
+   usano. Per Enable Banking: ID applicazione e il contenuto del file `.pem`. Per Microsoft
+   Graph: ID del tenant, ID applicazione e segreto client di un'app registrata in Entra ID con
+   permessi di tipo **Applicazione** (es. `Contacts.Read`, `Mail.Send`) e consenso
+   amministratore; Argo chiede da sé il token a Microsoft. Per CM.com: il product token.
+   Ogni app usa una sola chiave per servizio.
 2. Nell'app si cambia solo l'indirizzo del servizio, la chiave si toglie:
    - **webapp dietro il portinaio** (es. sopralluogo): `https://api.anthropic.com/v1/messages`
      diventa `/argo-api/claude/v1/messages` (stesso sito, niente chiave, niente CORS);
-     `/argo-api/openai/...` per Whisper/GPT, `/argo-api/enablebanking/...` per la banca;
+     `/argo-api/openai/...` per Whisper/GPT, `/argo-api/enablebanking/...` per la banca,
+     `/argo-api/graph/v1.0/...` per Outlook, `/argo-api/cm/v1.0/message` per gli SMS;
    - **programma .exe**: `https://accessi.safetia.it/api/relay/<app>/claude/v1/messages` con
      l'intestazione `Authorization: Bearer <ArgoLogin.AccessToken("<App>")>`.
 3. Passa solo chi è nel gruppo `app-<app>` (ruolo spuntato in Applicazioni) e solo se la chiave ha

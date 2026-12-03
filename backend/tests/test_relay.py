@@ -156,3 +156,83 @@ async def test_unknown_service_and_oversized_upload(api, session, upstreams) -> 
     )
     assert big.status_code == 413
     assert upstreams.seen == []
+
+
+class Microsoft(Upstreams):
+    """Login Microsoft (token client-credentials) e Graph."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.tokens = 0
+        self.refuse = False
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "login.microsoftonline.com":
+            self.tokens += 1
+            if self.refuse:
+                reason = "AADSTS7000215: Invalid client secret."
+                return httpx.Response(
+                    401, json={"error": "invalid_client", "error_description": reason}
+                )
+            form = dict(x.split("=") for x in request.content.decode().split("&"))
+            assert request.url.path == "/tenant-1/oauth2/v2.0/token"
+            assert form["client_id"] == "app-1" and form["client_secret"] == "segreto-graph"
+            assert form["grant_type"] == "client_credentials"
+            return httpx.Response(200, json={"access_token": "GRAPH-TOKEN", "expires_in": 3599})
+        return super().__call__(request)
+
+
+async def test_graph_gets_an_app_only_token_and_cm_its_product_token(api, login_as) -> None:
+    from app.modules.apikeys import relay
+
+    relay._graph_tokens.clear()
+    fake = Microsoft()
+    state = api._transport.app.state
+    state.settings = Settings(database_url="x", secrets_key=Fernet.generate_key().decode())
+    state.http = httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    await login_as(api, "iam-admin")
+    graph = {
+        "name": "Graph",
+        "provider": "graph",
+        "value": "segreto-graph",
+        "used_by": ["sopralluogo"],
+    }
+    missing = await api.post("/api/keys", json=graph | {"client_id": "app-1"}, headers=CSRF)
+    assert missing.status_code == 409 and "tenant" in missing.json()["detail"]
+    bad = await api.post(
+        "/api/keys", json=graph | {"client_id": "app-1", "tenant_id": "x/../y"}, headers=CSRF
+    )
+    assert bad.status_code == 409
+    created = await api.post(
+        "/api/keys", json=graph | {"client_id": "app-1", "tenant_id": "tenant-1"}, headers=CSRF
+    )
+    assert created.status_code == 201 and created.json()["tenant_id"] == "tenant-1"
+    cm = {"name": "CM", "provider": "cm", "value": "cm-product-token", "used_by": ["sopralluogo"]}
+    assert (await api.post("/api/keys", json=cm, headers=CSRF)).status_code == 201
+
+    api.cookies.clear()
+    mario = {"Authorization": "Bearer mario", "X-CM-PRODUCTTOKEN": "finto"}
+    for _ in range(2):  # il secondo giro riusa il token
+        ok = await api.get(
+            "/api/relay/sopralluogo/graph/v1.0/users/scadenze@x.it/contacts", headers=mario
+        )
+        assert ok.status_code == 200
+    assert fake.tokens == 1
+    sent = fake.seen[-1]
+    assert str(sent.url) == "https://graph.microsoft.com/v1.0/users/scadenze@x.it/contacts"
+    assert sent.headers["authorization"] == "Bearer GRAPH-TOKEN"
+    assert "x-cm-producttoken" not in sent.headers  # quello del chiamante non passa mai
+
+    sms = await api.post("/api/relay/sopralluogo/cm/v1.0/message", json={}, headers=mario)
+    assert sms.status_code == 200
+    sent = fake.seen[-1]
+    assert str(sent.url) == "https://gw.messaging.cm.com/v1.0/message"
+    assert sent.headers["x-cm-producttoken"] == "cm-product-token"
+    assert "authorization" not in sent.headers
+
+    relay._graph_tokens.clear()
+    fake.refuse = True
+    refused = await api.get("/api/relay/sopralluogo/graph/v1.0/me", headers=mario)
+    assert refused.status_code == 502
+    assert "Invalid client secret" in refused.json()["detail"]
+    assert "segreto-graph" not in refused.text
