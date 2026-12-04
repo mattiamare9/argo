@@ -50,7 +50,7 @@ type App = { slug: string; name: string; connector: string }
 
 // Servizi che le app chiamano tramite Argo (/argo-api/<servizio>/…): la chiave resta qui.
 type Provider =
-  "claude" | "openai" | "enablebanking" | "graph" | "cm" | "google"
+  "claude" | "openai" | "enablebanking" | "graph" | "cm" | "google" | "gemini"
 const PROVIDERS: Record<Provider, string> = {
   claude: "Claude (Anthropic)",
   openai: "OpenAI (Whisper, GPT)",
@@ -58,6 +58,7 @@ const PROVIDERS: Record<Provider, string> = {
   graph: "Microsoft Graph (Outlook: contatti, email)",
   cm: "CM.com (SMS)",
   google: "Google Maps (Places)",
+  gemini: "Google Gemini (AI Studio)",
 }
 const PROVIDER_ITEMS = [
   { value: "", label: "Nessuno: solo da conservare" },

@@ -288,6 +288,29 @@ async def test_google_places_key_goes_in_its_header(api, login_as, upstreams) ->
     assert sent.headers["x-goog-fieldmask"] == "places.id"
 
 
+async def test_gemini_key_goes_in_its_header(api, login_as, upstreams) -> None:
+    await login_as(api, "iam-admin")
+    gemini = {
+        "name": "Gemini",
+        "provider": "gemini",
+        "value": "AIza-gem",
+        "used_by": ["movimentibanca"],
+    }
+    assert (await api.post("/api/keys", json=gemini, headers=CSRF)).status_code == 201
+    api.cookies.clear()
+    ok = await api.post(
+        "/api/relay/movimentibanca/gemini/v1beta/models/gemini-2.5-flash:generateContent",
+        json={},
+        headers={"Authorization": "Bearer mario", "X-Goog-Api-Key": "finta"},
+    )
+    assert ok.status_code == 200
+    (sent,) = upstreams.seen
+    assert str(sent.url) == (
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+    )
+    assert sent.headers["x-goog-api-key"] == "AIza-gem"
+
+
 async def test_android_app_origin_may_call_the_relay_without_cookies(api) -> None:
     """Le app Capacitor (origine https://localhost) passano il preflight; nessun cookie ammesso."""
     pre = await api.options(

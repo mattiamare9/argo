@@ -76,10 +76,13 @@ if [ -z "$mobile" ]; then
   mobile=$(kc create clients -r argo -i \
     -s clientId=argo-mobile -s name="App Android interne" -s enabled=true \
     -s publicClient=true -s standardFlowEnabled=true -s directAccessGrantsEnabled=false \
-    -s 'redirectUris=["it.safetia.sopralluogo:/argo"]' -s 'webOrigins=["https://localhost"]' \
+    -s 'webOrigins=["https://localhost"]' \
     -s 'attributes."pkce.code.challenge.method"=S256' | tr -d '\r')
   echo "client argo-mobile creato" >&2
 fi
+# Una voce per app Android: schema del pacchetto, percorso /argo.
+kc update "clients/$mobile" -r argo \
+  -s 'redirectUris=["it.safetia.sopralluogo:/argo","it.safetia.bloccoappunti:/argo"]'
 add_groups_claim "$mobile"
 
 echo "APPS_CLIENT_SECRET=$(kc get "clients/$id/client-secret" -r argo --fields value --format csv --noquotes | tr -d '\r')"

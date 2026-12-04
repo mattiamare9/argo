@@ -34,6 +34,7 @@ UPSTREAMS = {
     "graph": "https://graph.microsoft.com",
     "cm": "https://gw.messaging.cm.com",
     "google": "https://places.googleapis.com",
+    "gemini": "https://generativelanguage.googleapis.com",
 }
 GRAPH_TOKEN_URL = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"  # noqa: S105
 # Token di Graph per chiave: (versione della chiave, token, scadenza). Durano ~1 ora.
@@ -138,7 +139,7 @@ async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) 
         return {"authorization": f"Bearer {value}"}
     if key.provider == "cm":
         return {"x-cm-producttoken": value}
-    if key.provider == "google":
+    if key.provider in ("google", "gemini"):
         return {"x-goog-api-key": value}
     if key.provider == "graph":
         return {"authorization": f"Bearer {await graph_token(http, key, value)}"}
