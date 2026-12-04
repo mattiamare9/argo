@@ -467,6 +467,16 @@ pagina `download/index.html` in `/srv/apps/catturapagine` (chiave `rrsync` limit
 cartella, segreti `CATTURAPAGINE_SSH_KEY` e `VPS_KNOWN_HOSTS`). Si scarica solo dopo il login Argo
 con un ruolo che apre CatturaPagine. In Argo risulta «Pubblicata da GitHub».
 
+### Blocco appunti (appunti.safetia.it)
+
+App Android nativa (Java) del repository `mattiamare9/blocco-appunti`: a ogni push su `main` la CI
+compila e firma l'APK (keystore solo nei segreti `APPUNTI_KEYSTORE_*`, stesso certificato della 2.0)
+e lo copia con la pagina di download in `/srv/apps/appunti` (chiave `rrsync`, segreti
+`APPUNTI_SSH_KEY` e `VPS_KNOWN_HOSTS`). Nell'app si entra con la passkey (client `argo-mobile`,
+ritorno `it.safetia.bloccoappunti:/argo`, gruppo `app-appunti`); Gemini passa dal ponte
+`/api/relay/appunti/gemini/…` con la chiave "Google Gemini" della pagina Chiavi. Un'altra app
+Android con il login Argo aggiunge il suo schema a `redirectUris` in `keycloak/apps-client.sh`.
+
 ### Chiavi delle API per le app (Claude, OpenAI/Whisper, Enable Banking, Microsoft Graph, CM.com)
 
 Le app non contengono più le chiavi: chiamano Argo, che controlla chi è e aggiunge la chiave.
