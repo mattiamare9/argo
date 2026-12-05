@@ -67,7 +67,23 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+}
+
+/* Sotto "Argo", su una riga sua: Accessi, Ruoli, GOvernance con le iniziali in evidenza. */
+#kc-header-wrapper .argo-meaning {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--argo-quiet) !important;
+}
+
+#kc-header-wrapper .argo-meaning .argo-lead {
+  font-weight: 600;
+  color: var(--argo-line) !important;
 }
 
 /* Il marchio di Argo: il tesserino col cordino (lo stesso file della dashboard). */
