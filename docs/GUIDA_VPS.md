@@ -473,8 +473,9 @@ App Android nativa (Java) del repository `mattiamare9/blocco-appunti`: a ogni pu
 compila e firma l'APK (keystore solo nei segreti `APPUNTI_KEYSTORE_*`, stesso certificato della 2.0)
 e lo copia con la pagina di download in `/srv/apps/appunti` (chiave `rrsync`, segreti
 `APPUNTI_SSH_KEY` e `VPS_KNOWN_HOSTS`). Nell'app si entra con la passkey (client `argo-mobile`,
-ritorno `it.safetia.bloccoappunti:/argo`, gruppo `app-appunti`); Gemini passa dal ponte
-`/api/relay/appunti/gemini/…` con la chiave "Google Gemini" della pagina Chiavi. Un'altra app
+ritorno `it.safetia.bloccoappunti:/argo`, gruppo `app-appunti`); l'AI passa dal ponte: audio per parlante
+con OpenAI (`/api/relay/appunti/openai/…`), OCR e relazione con Claude (`…/claude/…`), chiavi della
+pagina Chiavi con "Usata da" Appunti. Un'altra app
 Android con il login Argo aggiunge il suo schema a `redirectUris` in `keycloak/apps-client.sh`.
 
 ### Chiavi delle API per le app (Claude, OpenAI/Whisper, Enable Banking, Microsoft Graph, CM.com)
