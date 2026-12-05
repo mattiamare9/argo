@@ -71,7 +71,13 @@
     .name { font-weight: 600; }
     .app > span:nth-child(2) { min-width: 0; }
     .host { display: block; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .off { opacity: .7; }
+    /* Attive: tessera piena arancio e leggera ombra; da pubblicare: tratteggiate, grigie, raccolte in fondo. */
+    .app:not(.off) { box-shadow: var(--lift); }
+    .app:not(.off) .tile { background: var(--brand); color: #fff; }
+    .off { background: transparent; border-style: dashed; color: var(--muted); }
+    .off .tile { background: var(--well); color: var(--muted); }
+    .off .name { font-weight: 500; }
+    .group { margin: 32px 0 12px; font-size: 14px; font-weight: 600; color: var(--muted); }
     .app { position: relative; }
     .app .open { color: inherit; text-decoration: none; }
     .app .open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
@@ -134,32 +140,40 @@
         who.querySelector('b').textContent = data.name;
         who.querySelector('.mail').textContent = data.email ?? '';
         if (!data.apps.length) return note('Non hai ancora app: serve un ruolo in Argo. Chiedi a chi gestisce gli accessi.');
-        const ul = document.createElement('ul');
-        for (const app of data.apps) {
-          const li = document.createElement('li');
-          const card = document.createElement('div');
-          card.className = 'app' + (app.url ? '' : ' off');
-          card.innerHTML = '<span class="tile" aria-hidden="true"></span><span><span class="name"></span><span class="host"></span></span>';
-          card.querySelector('.tile').textContent = app.name.charAt(0).toUpperCase();
-          const name = card.querySelector('.name');
-          if (app.url) {  // tutta la scheda apre l'app (il link copre il riquadro)
-            const open = document.createElement('a');
-            open.className = 'open'; open.href = app.url; open.textContent = app.name;
-            name.append(open);
-          } else name.textContent = app.name;
-          card.querySelector('.host').textContent = app.url ? new URL(app.url).host : 'Indirizzo non ancora impostato';
-          // Stessa app anche per Android: stesso permesso, un bottone dentro la scheda.
-          if (app.apk_url) {
-            const android = document.createElement('a');
-            android.className = 'android'; android.href = app.apk_url;
-            android.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Android';
-            android.setAttribute('aria-label', 'Scarica l\'app Android di ' + app.name);
-            card.append(android);
+        // Prima le app da aprire, poi (sotto un titolo) quelle senza indirizzo.
+        const live = data.apps.filter((a) => a.url), soon = data.apps.filter((a) => !a.url);
+        const lists = [];
+        for (const [apps, title] of [[live, null], [soon, 'In preparazione']]) {
+          if (!apps.length) continue;
+          if (title && live.length) lists.push(Object.assign(document.createElement('h2'), { className: 'group', textContent: title }));
+          const ul = document.createElement('ul');
+          lists.push(ul);
+          for (const app of apps) {
+            const li = document.createElement('li');
+            const card = document.createElement('div');
+            card.className = 'app' + (app.url ? '' : ' off');
+            card.innerHTML = '<span class="tile" aria-hidden="true"></span><span><span class="name"></span><span class="host"></span></span>';
+            card.querySelector('.tile').textContent = app.name.charAt(0).toUpperCase();
+            const name = card.querySelector('.name');
+            if (app.url) {  // tutta la scheda apre l'app (il link copre il riquadro)
+              const open = document.createElement('a');
+              open.className = 'open'; open.href = app.url; open.textContent = app.name;
+              name.append(open);
+            } else name.textContent = app.name;
+            card.querySelector('.host').textContent = app.url ? new URL(app.url).host : 'Non ancora pubblicata';
+            // Stessa app anche per Android: stesso permesso, un bottone dentro la scheda.
+            if (app.apk_url) {
+              const android = document.createElement('a');
+              android.className = 'android'; android.href = app.apk_url;
+              android.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Android';
+              android.setAttribute('aria-label', 'Scarica l\'app Android di ' + app.name);
+              card.append(android);
+            }
+            li.append(card);
+            ul.append(li);
           }
-          li.append(card);
-          ul.append(li);
         }
-        list.replaceChildren(ul);
+        list.replaceChildren(...lists);
       })
       .catch((status) => note(status === 401
         ? 'Sessione scaduta: ricarica la pagina per accedere di nuovo.'
