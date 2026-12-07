@@ -5,7 +5,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 # Servizi raggiungibili dal ponte /api/relay/<app>/<servizio>/... (relay.py).
-Provider = Literal["claude", "openai", "enablebanking", "graph", "cm", "google", "gemini"]
+Provider = Literal[
+    "claude", "openai", "enablebanking", "graph", "cm", "google", "gemini", "centropaghe"
+]
 
 
 class ApiKeyIn(BaseModel):

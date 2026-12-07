@@ -73,6 +73,8 @@ def _check_provider(
     # Con i permessi "Applicazione" la chiave vale per tutte le caselle: Argo la limita a una.
     if provider == "graph" and not MAILBOX.match(mailbox or ""):
         raise KeyConflict("Per Microsoft Graph serve la casella a cui limitare le app")
+    if provider == "centropaghe" and not client_id:
+        raise KeyConflict("Per il Centro Paghe serve l'utente API")
     if provider != "enablebanking":
         return
     if not client_id:

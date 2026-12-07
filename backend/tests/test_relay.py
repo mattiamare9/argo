@@ -329,3 +329,55 @@ async def test_android_app_origin_may_call_the_relay_without_cookies(api) -> Non
         headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
     )
     assert "access-control-allow-origin" not in other.headers
+
+
+class CentroPaghe(Upstreams):
+    """Login di RilevaFullWeb (grant password) e le sue API."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.logins = 0
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/signin":
+            self.logins += 1
+            form = dict(x.split("=") for x in request.content.decode().split("&"))
+            assert form == {"grant_type": "password", "username": "api-user", "password": "pw-cp"}
+            return httpx.Response(200, json={"access_token": "CP-TOKEN", "expires_in": 3600})
+        return super().__call__(request)
+
+
+async def test_centropaghe_logs_in_once_and_only_reads_the_cartellino(api, login_as) -> None:
+    from app.modules.apikeys import relay
+
+    relay._cp_tokens.clear()
+    fake = CentroPaghe()
+    state = api._transport.app.state
+    state.settings = Settings(database_url="x", secrets_key=Fernet.generate_key().decode())
+    state.http = httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    await login_as(api, "iam-admin")
+    cp = {"name": "CP", "provider": "centropaghe", "value": "pw-cp", "used_by": ["sopralluogo"]}
+    missing = await api.post("/api/keys", json=cp, headers=CSRF)
+    assert missing.status_code == 409 and "utente" in missing.json()["detail"]
+    created = await api.post("/api/keys", json=cp | {"client_id": "api-user"}, headers=CSRF)
+    assert created.status_code == 201
+
+    api.cookies.clear()
+    mario = {"Authorization": "Bearer mario"}
+    base = "/api/relay/sopralluogo/centropaghe/API/CartellinoDati/CartellinoDati"
+    for path in ("GetAnagrafiche", "GetCartellino", "ControlloPresente"):
+        ok = await api.post(f"{base}/{path}", json={"estraiTutti": True}, headers=mario)
+        assert ok.status_code == 200, path
+    assert fake.logins == 1  # token riusato
+    sent = fake.seen[-1]
+    assert str(sent.url) == (
+        "https://apicart-rilevaweb5.centropaghe.it/API/CartellinoDati/CartellinoDati/ControlloPresente"
+    )
+    assert sent.headers["authorization"] == "Bearer CP-TOKEN"
+
+    for path in ("api/signin", f"{base.split('centropaghe/')[1]}/SetTimbratura", "API/Altro/Get"):
+        blocked = await api.post(
+            f"/api/relay/sopralluogo/centropaghe/{path}", json={}, headers=mario
+        )
+        assert blocked.status_code == 403, path
+    assert len(fake.seen) == 3

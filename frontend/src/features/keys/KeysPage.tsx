@@ -50,7 +50,14 @@ type App = { slug: string; name: string; connector: string }
 
 // Servizi che le app chiamano tramite Argo (/argo-api/<servizio>/…): la chiave resta qui.
 type Provider =
-  "claude" | "openai" | "enablebanking" | "graph" | "cm" | "google" | "gemini"
+  | "claude"
+  | "openai"
+  | "enablebanking"
+  | "graph"
+  | "cm"
+  | "google"
+  | "gemini"
+  | "centropaghe"
 const PROVIDERS: Record<Provider, string> = {
   claude: "Claude (Anthropic)",
   openai: "OpenAI (Whisper, GPT)",
@@ -59,6 +66,7 @@ const PROVIDERS: Record<Provider, string> = {
   cm: "CM.com (SMS)",
   google: "Google Maps (Places)",
   gemini: "Google Gemini (AI Studio)",
+  centropaghe: "Centro Paghe (RilevaFullWeb, presenze)",
 }
 const PROVIDER_ITEMS = [
   { value: "", label: "Nessuno: solo da conservare" },
@@ -478,6 +486,22 @@ function NewKeyForm({ apps }: { apps: App[] }) {
               </Field>
             </>
           )}
+          {provider === "centropaghe" && (
+            <Field>
+              <FieldLabel htmlFor="key-client-id">Utente API</FieldLabel>
+              <Input
+                id="key-client-id"
+                name="client_id"
+                required
+                maxLength={200}
+                autoComplete="off"
+              />
+              <FieldDescription>
+                L&apos;utente delle API di RilevaFullWeb. Argo fa da sé il login
+                e lascia alle app solo la lettura del cartellino.
+              </FieldDescription>
+            </Field>
+          )}
           {provider === "enablebanking" && (
             <Field>
               <FieldLabel htmlFor="key-client-id">ID applicazione</FieldLabel>
@@ -502,7 +526,9 @@ function NewKeyForm({ apps }: { apps: App[] }) {
                   ? "Segreto client (il «Valore», non l'ID del segreto)"
                   : provider === "cm"
                     ? "Product token"
-                    : "Chiave"}
+                    : provider === "centropaghe"
+                      ? "Password API"
+                      : "Chiave"}
             </FieldLabel>
             {provider === "enablebanking" ? (
               <textarea
