@@ -73,7 +73,7 @@ services:
 
   # Cattura le email in sviluppo (non le invia): UI su http://127.0.0.1:8025.
   mailpit:
-    image: axllent/mailpit:v1.34.0
+    image: axllent/mailpit:v1.34.1
     profiles: [idp]
     ports:
       - "127.0.0.1:8025:8025"
