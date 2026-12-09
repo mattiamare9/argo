@@ -7,9 +7,10 @@
   <link rel="icon" href="/safetia-mark.svg" type="image/svg+xml">
   <meta name="color-scheme" content="light dark">
   <script>
-    // Prima del disegno: niente lampo chiaro per chi ha scelto scuro.
-    let saved = null;
-    try { saved = localStorage.getItem('argo.portal.theme'); } catch { /* storage bloccato */ }
+    // Prima del disegno: niente lampo chiaro per chi ha scelto scuro. La scelta sta nel cookie argo_tema
+    // del dominio padre, così vale anche nelle app (es. statolavoratori); prima stava in localStorage.
+    let saved = (document.cookie.match(/(?:^|; )argo_tema=(light|dark)/) || [])[1] || null;
+    try { saved = saved || localStorage.getItem('argo.portal.theme'); } catch { /* storage bloccato */ }
     document.documentElement.dataset.theme = saved || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
   </script>
   <!-- Portale app.<dominio>: le app interne che la persona può aprire, secondo i ruoli in Argo.
@@ -30,7 +31,11 @@
     :root[data-theme=dark] .logo.on-dark { display: block; }
     :root[data-theme=light] { color-scheme: light; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.5; }
+    body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.5; animation: entra .25s ease-out; }
+    /* Dissolvenza aprendo un'app (l'app entra con la stessa dissolvenza). */
+    @keyframes entra { from { opacity: 0; } }
+    html.esce body { opacity: 0; transition: opacity .18s ease-in; }
+    @media (prefers-reduced-motion: reduce) { body { animation: none; } html.esce body { transition: none; } }
     header { display: flex; align-items: center; justify-content: space-between; gap: 16px;
       padding: 14px 24px; border-bottom: 1px solid var(--border); background: var(--card); }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; }
@@ -122,10 +127,21 @@
       b.setAttribute('aria-pressed', String(b.dataset.theme === document.documentElement.dataset.theme)));
     themeButtons.forEach((b) => b.addEventListener('click', () => {
       document.documentElement.dataset.theme = b.dataset.theme;
-      try { localStorage.setItem('argo.portal.theme', b.dataset.theme); } catch { /* resta per questa visita */ }
+      document.cookie = 'argo_tema=' + b.dataset.theme + ';domain=' + location.hostname.split('.').slice(1).join('.') +
+        ';path=/;max-age=31536000;samesite=lax;secure';
       markTheme();
     }));
     markTheme();
+    // Aprendo un'app la pagina sfuma prima di cambiare (non con Ctrl/clic centrale: nuova scheda).
+    list.addEventListener('click', (e) => {
+      const a = e.target.closest('a.open');
+      if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      e.preventDefault();
+      document.documentElement.classList.add('esce');
+      setTimeout(() => { location.href = a.href; }, 180);
+    });
+    // Tornando indietro il browser può ridare la pagina sfumata: la si riaccende.
+    addEventListener('pageshow', () => document.documentElement.classList.remove('esce'));
     // "Esci": il portinaio chiude anche la sessione di Keycloak (BACKEND_LOGOUT_URL), poi si
     // torna qui e quindi al login.
 
