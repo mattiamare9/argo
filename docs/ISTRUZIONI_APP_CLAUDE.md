@@ -42,7 +42,8 @@ accessi aziendali. Rispetta queste regole senza eccezioni.
     OpenAI/Whisper:  fetch("/argo-api/openai/v1/audio/transcriptions", { method: "POST", body: formData })
                      (stessa cosa per le altre API OpenAI: /argo-api/openai/v1/...)
     Enable Banking:  fetch("/argo-api/enablebanking/<percorso dell'API>", ...)
-                     (l'autenticazione JWT la fa Argo)
+                     (l'autenticazione JWT la fa Argo; con un'applicazione Enable Banking
+                     per banca, aggiungi l'intestazione "X-Argo-Chiave": "<nome della chiave>")
     Microsoft Graph: fetch("/argo-api/graph/v1.0/users/<casella>/contacts")
                      (token app-only creato da Argo: /me non esiste, usa
                      /users/<casella>/...; la casella te la dice chi gestisce Argo)

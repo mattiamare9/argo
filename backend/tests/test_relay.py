@@ -116,11 +116,13 @@ async def test_enable_banking_calls_are_signed_with_the_private_key(
         "/api/keys", json=base | {"value": PEM, "client_id": "app-1"}, headers=CSRF
     )
     assert created.status_code == 201 and created.json()["client_id"] == "app-1"
+    other = base | {"name": "Enable Banking Fineco", "value": PEM, "client_id": "app-2"}
+    assert (await api.post("/api/keys", json=other, headers=CSRF)).status_code == 201
 
     api.cookies.clear()
     r = await api.get(
         "/api/relay/movimentibanca/enablebanking/aspsps?country=IT",
-        headers={"Authorization": "Bearer mario"},
+        headers={"Authorization": "Bearer mario", "X-Argo-Chiave": "Enable Banking"},
     )
     assert r.status_code == 200
     (sent,) = upstreams.seen
@@ -134,6 +136,26 @@ async def test_enable_banking_calls_are_signed_with_the_private_key(
         padding.PKCS1v15(),
         hashes.SHA256(),
     )
+
+    # Una chiave per banca: X-Argo-Chiave sceglie quale, e non arriva alla banca.
+    cases = [
+        ("Enable Banking Fineco", "app-2", 200),
+        ("Credem", "«Credem»", 403),
+        (None, "X-Argo", 400),
+    ]
+    for name, kid, status in cases:
+        headers = {"Authorization": "Bearer mario"} | ({"X-Argo-Chiave": name} if name else {})
+        r = await api.get(
+            "/api/relay/movimentibanca/enablebanking/accounts",
+            headers=headers,
+        )
+        assert r.status_code == status
+        if status == 200:
+            sent = upstreams.seen[-1]
+            header = sent.headers["authorization"].removeprefix("Bearer ").split(".")[0]
+            assert b64json(header)["kid"] == kid and "x-argo-chiave" not in sent.headers
+        else:
+            assert kid in r.json()["detail"]
 
 
 async def test_unknown_service_and_oversized_upload(api, session, upstreams) -> None:

@@ -102,6 +102,7 @@ async def relay_call(
             app=app,
             provider=provider,
             authorization=request.headers.get("authorization"),
+            key_name=request.headers.get("x-argo-chiave"),
         )
         if int(request.headers.get("content-length") or 0) > relay.MAX_BODY:
             raise relay.RelayError(413, "Richiesta troppo grande")

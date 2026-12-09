@@ -92,8 +92,11 @@ def _check_provider(
 
 
 async def _check_one_key_per_app(db: AsyncSession, key: ApiKey) -> None:
-    """Il ponte usa una sola chiave per servizio e app: due candidate sarebbero una scelta muta."""
-    if key.provider is None or not key.used_by:
+    """Il ponte usa una sola chiave per servizio e app: due candidate sarebbero una scelta muta.
+
+    Enable Banking fa eccezione (un'applicazione per banca): lì l'app nomina la chiave.
+    """
+    if key.provider in (None, "enablebanking") or not key.used_by:
         return
     with db.no_autoflush:  # un nome doppio deve arrivare a _flush, non esplodere qui
         others = await db.scalars(

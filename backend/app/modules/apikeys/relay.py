@@ -49,7 +49,7 @@ SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # Mai verso il servizio esterno: credenziali e cookie di chi chiama, intestazioni dei proxy.
 DROP_REQUEST = {
     "host", "authorization", "x-api-key", "x-cm-producttoken", "x-goog-api-key", "cookie",
-    "content-length",
+    "content-length", "x-argo-chiave",
     "connection",
     "keep-alive", "te", "upgrade", "transfer-encoding", "via", "forwarded", "x-real-ip",
 }  # fmt: skip
@@ -62,13 +62,23 @@ class RelayError(Exception):
         self.status = status
 
 
-async def key_for(db: AsyncSession, settings: Settings, provider: str, app: str) -> ApiKey:
+async def key_for(
+    db: AsyncSession, settings: Settings, provider: str, app: str, name: str | None = None
+) -> ApiKey:
+    """La chiave dell'app per il servizio, o quella col nome dato (X-Argo-Chiave).
+
+    Il nome serve a chi ha più chiavi dello stesso servizio: Enable Banking ne vuole una per banca.
+    """
     rows = await db.scalars(select(ApiKey).where(ApiKey.provider == provider).order_by(ApiKey.name))
-    key = next((k for k in rows if app in k.used_by), None)
-    if key is None:
+    keys = [k for k in rows if app in k.used_by and name in (None, k.name)]
+    if len(keys) > 1:
         raise RelayError(
-            403, f"Nessuna chiave {provider} è assegnata all'app {app} (pagina Chiavi)"
+            400, f"L'app {app} ha più chiavi {provider}: indica quale con X-Argo-Chiave"
         )
+    key = keys[0] if keys else None
+    if key is None:
+        which = f"«{name}»" if name else provider
+        raise RelayError(403, f"Nessuna chiave {which} è assegnata all'app {app} (pagina Chiavi)")
     return key
 
 
@@ -163,6 +173,7 @@ async def authorize(
     app: str,
     provider: str,
     authorization: str | None,
+    key_name: str | None = None,
 ) -> tuple[str, ApiKey]:
     """Chi chiama e con quale chiave; prima di leggere il corpo della richiesta."""
     if provider not in UPSTREAMS or not SLUG.match(app):
@@ -175,7 +186,7 @@ async def authorize(
     if f"app-{app}" not in (user.get("groups") or []):
         logger.info("ponte negato: %s non ha l'app %s", who, app)
         raise RelayError(403, f"Non hai accesso all'app {app}")
-    return who, await key_for(db, settings, provider, app)
+    return who, await key_for(db, settings, provider, app, key_name)
 
 
 async def send(
