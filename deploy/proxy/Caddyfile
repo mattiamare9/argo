@@ -65,6 +65,8 @@
 		}
 	}
 	handle {
+		# no-cache: dopo "Esci" il browser non deve mostrare il portale dalla cache, senza passare dal login
+		header Cache-Control "no-cache"
 		root * /portal
 		file_server
 	}
