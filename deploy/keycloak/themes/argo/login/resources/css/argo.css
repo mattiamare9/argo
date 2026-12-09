@@ -94,6 +94,22 @@ body,
   background: url("../img/argo-safetia.svg?v=1") center / contain no-repeat;
 }
 
+/* Prima del tesserino: il marchio dell'azienda e un filo (il testo "SafetIA" resta per chi non vede). */
+#kc-header-wrapper .argo-company {
+  order: -1;
+  width: 7.2rem;
+  height: 1.75rem;
+  padding-right: 0.75rem;
+  border-right: 1px solid var(--argo-rule);
+  background: url("../img/safetia.svg?v=1") left center / contain no-repeat content-box;
+  font-size: 0;
+  color: transparent !important;
+}
+
+:root.pf-v5-theme-dark #kc-header-wrapper .argo-company {
+  background-image: url("../img/safetia-dark.svg?v=1");
+}
+
 .pf-v5-c-login__main {
   border: 1px solid var(--argo-hair);
   border-radius: 0.7rem;
