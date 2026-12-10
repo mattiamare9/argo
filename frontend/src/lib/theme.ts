@@ -36,6 +36,12 @@ export function useBrand(): [Brand, (brand: Brand) => void] {
   const [brand, setState] = useState<Brand>(currentBrand)
   function setBrand(next: Brand) {
     document.documentElement.dataset.brand = next
+    document
+      .querySelector("link[rel=icon]")
+      ?.setAttribute(
+        "href",
+        next === "argo" ? "/argo.svg" : "/argo-safetia.svg"
+      )
     try {
       localStorage.setItem(BRAND_KEY, next)
     } catch {

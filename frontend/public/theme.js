@@ -9,6 +9,9 @@ try {
   // Colori: Safetia (predefinito) o Argo (viola), scelti in Impostazioni.
   document.documentElement.dataset.brand =
     localStorage.getItem("argo-brand") === "argo" ? "argo" : "safetia"
+  // icona della scheda del browser nei colori scelti (in index.html c'è quella Safetia)
+  if (document.documentElement.dataset.brand === "argo")
+    document.querySelector("link[rel=icon]").href = "/argo.svg"
 } catch {
   // Archiviazione bloccata: tema chiaro con i colori Safetia.
   document.documentElement.dataset.brand = "safetia"

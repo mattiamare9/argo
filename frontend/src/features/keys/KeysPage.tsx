@@ -386,13 +386,17 @@ function KeyRow({
           onSubmit={submitReplace}
           className="flex flex-col gap-2 sm:flex-row"
         >
-          {apiKey.provider === "enablebanking" ? (
+          {apiKey.provider === "enablebanking" || !apiKey.provider ? (
             <textarea
               name="value"
               required
               spellCheck={false}
-              aria-label={`Nuova chiave privata per ${apiKey.name}`}
-              placeholder="-----BEGIN PRIVATE KEY-----"
+              aria-label={`Nuovo valore per ${apiKey.name}`}
+              placeholder={
+                apiKey.provider
+                  ? "-----BEGIN PRIVATE KEY-----"
+                  : "Incolla chiavi, ID, note: anche su più righe"
+              }
               className={TEXTAREA}
             />
           ) : (
@@ -623,6 +627,15 @@ function NewKeyForm({ apps }: { apps: App[] }) {
                   className={TEXTAREA}
                 />
               </>
+            ) : !provider ? (
+              <textarea
+                id="key-value"
+                name="value"
+                required
+                spellCheck={false}
+                placeholder="Incolla chiavi, ID, note: anche su più righe"
+                className={TEXTAREA}
+              />
             ) : (
               <Input
                 id="key-value"
