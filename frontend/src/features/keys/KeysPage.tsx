@@ -183,16 +183,34 @@ export function KeysPage() {
           Nessuna chiave salvata: aggiungi la prima qui sotto.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg border bg-card">
-          {keys.data.map((key) => (
-            <KeyRow
-              key={key.id}
-              apiKey={key}
-              unlocked={until !== null}
-              appName={appName}
-            />
-          ))}
-        </ul>
+        // prima le chiavi usate dalle app, sotto quelle solo da conservare
+        [
+          keys.data.filter((k) => k.provider),
+          keys.data.filter((k) => !k.provider),
+        ].map(
+          (group, i) =>
+            group.length > 0 && (
+              <div key={i} className="flex flex-col gap-3">
+                {i === 1 && (
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span aria-hidden className="h-px flex-1 bg-border" />
+                    Solo da conservare
+                    <span aria-hidden className="h-px flex-1 bg-border" />
+                  </div>
+                )}
+                <ul className="flex flex-col divide-y rounded-lg border bg-card">
+                  {group.map((key) => (
+                    <KeyRow
+                      key={key.id}
+                      apiKey={key}
+                      unlocked={until !== null}
+                      appName={appName}
+                    />
+                  ))}
+                </ul>
+              </div>
+            )
+        )
       )}
 
       <NewKeyForm
