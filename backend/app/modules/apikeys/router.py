@@ -118,6 +118,7 @@ async def relay_call(
             query=request.url.query,
             headers=dict(request.headers),
             body=body,
+            who=who,
         )
     except relay.RelayError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=exc.status)

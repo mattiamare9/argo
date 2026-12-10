@@ -258,6 +258,8 @@ async def test_graph_gets_an_app_only_token_and_cm_its_product_token(api, login_
         "v1.0/$batch",
         "v1.0/users/scadenze@x.it.evil/contacts",
         "v1.0/users/scadenze@x.it/../ceo@x.it/contacts",
+        "v1.0/users/mario@x.it/contacts",  # la propria casella solo per inviare
+        "v1.0/users/mario@x.it/sendMail/../contacts",
     ):
         blocked = await api.post(f"/api/relay/sopralluogo/graph/{path}", json={}, headers=mario)
         assert blocked.status_code == 403, path
@@ -267,6 +269,15 @@ async def test_graph_gets_an_app_only_token_and_cm_its_product_token(api, login_
         "/api/relay/sopralluogo/graph/v1.0/users/SCADENZE@x.it/sendMail", json={}, headers=mario
     )
     assert sent_mail.status_code == 200
+    own = await api.post(
+        "/api/relay/sopralluogo/graph/v1.0/users/Mario@x.it/sendMail", json={}, headers=mario
+    )
+    assert own.status_code == 200  # dalla propria casella, come da Outlook
+    assert str(fake.seen[-1].url) == "https://graph.microsoft.com/v1.0/users/Mario@x.it/sendMail"
+    own_get = await api.get(
+        "/api/relay/sopralluogo/graph/v1.0/users/mario@x.it/sendMail", headers=mario
+    )
+    assert own_get.status_code == 403
 
     sms = await api.post("/api/relay/sopralluogo/cm/v1.0/message", json={}, headers=mario)
     assert sms.status_code == 200

@@ -199,9 +199,10 @@ async def send(
     query: str,
     headers: dict[str, str],
     body: bytes,
+    who: str = "",
 ) -> httpx.Response:
     """Richiesta al servizio con la chiave al posto del token; risposta in streaming."""
-    check_scope(key, path)
+    check_scope(key, path, method, who)
     try:
         auth = await credentials(http, settings, key)
     except secrets.SecretsError as exc:
@@ -248,8 +249,9 @@ async def centropaghe_token(http: httpx.AsyncClient, key: ApiKey, password: str)
     return token
 
 
-def check_scope(key: ApiKey, path: str) -> None:
-    """Graph: solo /v1.0|beta/users/<casella della chiave>/…; tutto il resto è rifiutato.
+def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "") -> None:
+    """Graph: solo /v1.0|beta/users/<casella della chiave>/…, più l'invio di una e-mail dalla
+    propria casella (POST /users/<chi è collegato>/sendMail); tutto il resto è rifiutato.
 
     Senza questo, con i permessi "Applicazione" un'app potrebbe leggere o inviare da qualunque
     casella dell'azienda (altri utenti, /me, /users, $batch che contiene altre richieste).
@@ -266,8 +268,12 @@ def check_scope(key: ApiKey, path: str) -> None:
         and len(parts) >= 3
         and parts[0] in ("v1.0", "beta")
         and parts[1].lower() == "users"
-        and parts[2].lower() == key.mailbox
         and not any(p in (".", "..") or "\\" in p for p in parts)
+    )
+    own_mail = method == "POST" and len(parts) == 4 and parts[3] == "sendMail"
+    allowed = allowed and (
+        parts[2].lower() == key.mailbox
+        or (own_mail and "@" in who and parts[2].lower() == who.lower())
     )
     if not allowed:
         raise RelayError(
