@@ -5,6 +5,7 @@ import {
   EyeIcon,
   EyeOffIcon,
   LockKeyholeIcon,
+  PencilIcon,
 } from "lucide-react"
 import { useState, type FormEvent } from "react"
 
@@ -214,6 +215,15 @@ function KeyRow({
   const [value, setValue] = useState<string | null>(null)
   const [replacing, setReplacing] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [renaming, setRenaming] = useState(false)
+  const rename = useMutation({
+    mutationFn: (name: string) =>
+      send("PATCH", `/api/keys/${apiKey.id}`, { name }),
+    onSuccess: () => {
+      setRenaming(false)
+      client.invalidateQueries({ queryKey: ["keys"] })
+    },
+  })
   const reveal = useMutation({
     mutationFn: () =>
       apiPost<{ value: string }>(`/api/keys/${apiKey.id}/reveal`),
@@ -233,7 +243,16 @@ function KeyRow({
     mutationFn: () => send("DELETE", `/api/keys/${apiKey.id}`),
     onSuccess: () => client.invalidateQueries({ queryKey: ["keys"] }),
   })
-  const error = reveal.error ?? replace.error ?? remove.error
+  const error = reveal.error ?? replace.error ?? remove.error ?? rename.error
+
+  function submitRename(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const next = String(
+      new FormData(event.currentTarget).get("name") ?? ""
+    ).trim()
+    if (next && next !== apiKey.name) rename.mutate(next)
+    else setRenaming(false)
+  }
 
   function submitReplace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -247,12 +266,48 @@ function KeyRow({
     <li className="flex flex-col gap-3 px-4 py-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-medium">
-            {apiKey.name}{" "}
-            <span className="font-normal text-muted-foreground tabular-nums">
-              {apiKey.hint}
+          {renaming ? (
+            <form onSubmit={submitRename} className="flex items-center gap-2">
+              <Input
+                name="name"
+                defaultValue={apiKey.name}
+                aria-label={`Nuovo nome per ${apiKey.name}`}
+                required
+                maxLength={100}
+                autoFocus
+                onKeyDown={(e) => e.key === "Escape" && setRenaming(false)}
+              />
+              <Button type="submit" size="sm" disabled={rename.isPending}>
+                Salva
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setRenaming(false)}
+              >
+                Annulla
+              </Button>
+            </form>
+          ) : (
+            <span className="flex items-center gap-1 font-medium">
+              <span>
+                {apiKey.name}{" "}
+                <span className="font-normal text-muted-foreground tabular-nums">
+                  {apiKey.hint}
+                </span>
+              </span>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Rinomina ${apiKey.name}`}
+                title="Rinomina"
+                onClick={() => setRenaming(true)}
+              >
+                <PencilIcon />
+              </Button>
             </span>
-          </span>
+          )}
           {apiKey.description && (
             <span className="text-sm text-muted-foreground">
               {apiKey.description}
