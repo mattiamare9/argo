@@ -42,6 +42,13 @@
     /* SafetIA | tesserino Argo: stesso abbinamento della dashboard e del login. */
     .brand .rule { width: 1px; height: 26px; background: var(--border); margin: 0 2px; }
     .brand .argo { width: 28px; height: 28px; }
+    .brand .argo-nome { display: flex; flex-direction: column; line-height: 1.1; }
+    .brand .argo-nome small { font-size: 11px; font-weight: 400; color: var(--muted); }
+    .brand .argo-nome b { font-weight: 600; color: var(--fg); }
+    .live { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500;
+      vertical-align: middle; background: color-mix(in srgb, #10b981 14%, transparent); color: #047857; }
+    :root[data-theme=dark] .live { color: #34d399; }
+    .live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
     .who { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); min-width: 0; }
     .who b { color: var(--fg); font-weight: 600; }
     /* Pill chiaro/scuro: stessa forma della pill IT | EN del login. */
@@ -102,7 +109,7 @@
 </head>
 <body>
   <header>
-    <div class="brand"><img class="logo on-light" src="/safetia.svg" alt="SafetIA"><img class="logo on-dark" src="/safetia-dark.svg" alt="SafetIA"><i class="rule"></i><img class="argo" src="/argo-safetia.svg" alt="">Argo</div>
+    <div class="brand"><img class="logo on-light" src="/safetia.svg" alt="SafetIA"><img class="logo on-dark" src="/safetia-dark.svg" alt="SafetIA"><i class="rule"></i><img class="argo" src="/argo-safetia.svg" alt=""><span class="argo-nome">Argo<small><b>A</b>ccessi, <b>R</b>uoli, <b>Go</b>vernance</small></span></div>
     <div class="who"><span id="who"></span>
       <div class="theme" role="group" aria-label="Tema">
         <button type="button" data-theme="light" aria-label="Chiaro" title="Chiaro"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
@@ -179,6 +186,7 @@
               open.className = 'open'; open.href = app.url; open.textContent = app.name;
               name.append(open);
             } else name.textContent = app.name;
+            if (app.sempre_attiva) name.append(Object.assign(document.createElement('span'), { className: 'live', textContent: 'sempre attiva', title: 'Gira sempre sul server e riparte da sola' }));
             card.querySelector('.host').textContent = app.url ? new URL(app.url).host : 'Non ancora pubblicata';
             // Stessa app anche per Android: stesso permesso, un bottone dentro la scheda.
             if (app.apk_url) {

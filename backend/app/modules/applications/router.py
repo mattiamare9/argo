@@ -197,13 +197,14 @@ async def my_apps(request: Request, db: AsyncSession = Depends(get_db)) -> Porta
             name=a.name,
             url=(a.config or {}).get("url") or None,
             apk_url=(a.config or {}).get("apk_url") or None,
+            sempre_attiva=bool((a.config or {}).get("servizio")),
         )
         for a in sorted(apps, key=lambda a: a.name.lower())
     ]
     # Chi gestisce gli accessi trova anche Argo (ruoli dal mapper "roles" del portinaio).
     if {"iam-admin", "iam-owner"} & set(claims.get("roles") or []):
         url = request.app.state.settings.public_url
-        cards.insert(0, PortalApp(slug="argo", name="Argo · accessi, ruoli e governance", url=url))
+        cards.insert(0, PortalApp(slug="argo", name="Argo · gestione accessi", url=url))
     return Portal(
         name=claims.get("name") or claims.get("preferred_username") or "",
         email=claims.get("email"),

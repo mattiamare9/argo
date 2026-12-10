@@ -53,6 +53,8 @@ class PortalApp(BaseModel):
     url: str | None  # None: indirizzo non ancora impostato in Argo
     # Stessa app anche come APK Android (stesso permesso, dati separati sul telefono).
     apk_url: str | None = None
+    # Servizio sempre acceso sulla VPS (config "servizio"): nel portale un pallino.
+    sempre_attiva: bool = False
 
 
 class Portal(BaseModel):

@@ -46,6 +46,7 @@ async def test_portal_lists_only_my_enabled_internal_apps(api, session) -> None:
                 "name": "Segnaletica",
                 "url": "https://segnaletica.safetia.it",
                 "apk_url": "https://segnaletica.safetia.it/android/",
+                "sempre_attiva": False,
             }
         ],
     }
