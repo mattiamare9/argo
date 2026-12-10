@@ -364,6 +364,27 @@ function KeyRow({
   )
 }
 
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
+
+/** Il file .pem di Enable Banking si chiama «<banca> <ID applicazione>.pem»: riempie chiave, ID e nome. */
+async function fillFromPem(input: HTMLInputElement) {
+  const file = input.files?.[0]
+  const form = input.form
+  if (!file || !form) return
+  const field = (name: string) =>
+    form.elements.namedItem(name) as HTMLInputElement | null
+  const text = await file.text()
+  field("value")!.value = text.trim()
+  const id = file.name.match(UUID)?.[0]
+  if (id) field("client_id")!.value = id
+  const bank = file.name
+    .replace(/\.pem$/i, "")
+    .replace(UUID, "")
+    .trim()
+  const name = field("name")!
+  if (!name.value) name.value = "Enable Banking " + (bank || id || "")
+}
+
 function NewKeyForm({ apps }: { apps: App[] }) {
   const client = useQueryClient()
   const [provider, setProvider] = useState<Provider | "">("")
@@ -514,7 +535,7 @@ function NewKeyForm({ apps }: { apps: App[] }) {
               />
               <FieldDescription>
                 Si trova nel portale di Enable Banking; è anche il nome del file
-                .pem.
+                .pem. Caricando il file .pem qui sotto si compila da solo.
               </FieldDescription>
             </Field>
           )}
@@ -531,14 +552,22 @@ function NewKeyForm({ apps }: { apps: App[] }) {
                       : "Chiave"}
             </FieldLabel>
             {provider === "enablebanking" ? (
-              <textarea
-                id="key-value"
-                name="value"
-                required
-                spellCheck={false}
-                placeholder="-----BEGIN PRIVATE KEY-----"
-                className={TEXTAREA}
-              />
+              <>
+                <Input
+                  type="file"
+                  accept=".pem"
+                  aria-label="Carica il file .pem"
+                  onChange={(e) => void fillFromPem(e.currentTarget)}
+                />
+                <textarea
+                  id="key-value"
+                  name="value"
+                  required
+                  spellCheck={false}
+                  placeholder="-----BEGIN PRIVATE KEY-----"
+                  className={TEXTAREA}
+                />
+              </>
             ) : (
               <Input
                 id="key-value"

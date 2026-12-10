@@ -65,12 +65,12 @@ class RelayError(Exception):
 async def key_for(
     db: AsyncSession, settings: Settings, provider: str, app: str, name: str | None = None
 ) -> ApiKey:
-    """La chiave dell'app per il servizio, o quella col nome dato (X-Argo-Chiave).
+    """La chiave dell'app per il servizio, o quella scelta con X-Argo-Chiave (nome o ID app).
 
     Il nome serve a chi ha più chiavi dello stesso servizio: Enable Banking ne vuole una per banca.
     """
     rows = await db.scalars(select(ApiKey).where(ApiKey.provider == provider).order_by(ApiKey.name))
-    keys = [k for k in rows if app in k.used_by and name in (None, k.name)]
+    keys = [k for k in rows if app in k.used_by and name in (None, k.name, k.client_id)]
     if len(keys) > 1:
         raise RelayError(
             400, f"L'app {app} ha più chiavi {provider}: indica quale con X-Argo-Chiave"

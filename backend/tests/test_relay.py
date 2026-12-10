@@ -140,6 +140,7 @@ async def test_enable_banking_calls_are_signed_with_the_private_key(
     # Una chiave per banca: X-Argo-Chiave sceglie quale, e non arriva alla banca.
     cases = [
         ("Enable Banking Fineco", "app-2", 200),
+        ("app-2", "app-2", 200),  # anche per ID applicazione: la banca la conosce così
         ("Credem", "«Credem»", 403),
         (None, "X-Argo", 400),
     ]
