@@ -1,3 +1,4 @@
+import { InfinityIcon } from "lucide-react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState, type FormEvent } from "react"
 
@@ -23,7 +24,13 @@ type Application = {
   slug: string
   name: string
   connector: Connector
-  config: { base_url?: string; notes?: string; url?: string; apk_url?: string }
+  config: {
+    base_url?: string
+    notes?: string
+    url?: string
+    apk_url?: string
+    servizio?: string // servizio sulla VPS sempre acceso, riparte da solo
+  }
   has_secret: boolean
   enabled: boolean
   roles: string[]
@@ -242,6 +249,15 @@ function ApplicationRow({
       <div className="flex min-w-0 flex-col">
         <span className="font-medium">
           {app.name}
+          {app.config.servizio && (
+            <InfinityIcon
+              role="img"
+              aria-label={`Sempre attiva: ${app.config.servizio}`}
+              className="ml-1.5 inline size-4 text-primary"
+            >
+              <title>{`Sempre attiva sulla VPS, riparte da sola: ${app.config.servizio}`}</title>
+            </InfinityIcon>
+          )}
           {!app.enabled && (
             <span className="font-normal text-muted-foreground">
               {" "}

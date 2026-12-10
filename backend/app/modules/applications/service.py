@@ -34,7 +34,12 @@ class InvalidApplication(ValueError):
 
 
 # Chiavi di config ammesse per connettore (solo dati non segreti).
-CONFIG_KEYS = {"manual": {"notes"}, "scim": {"base_url"}, "sso": {"url", "notes", "apk_url"}}
+# servizio (sso): l'app ha un servizio sempre acceso sulla VPS; la pagina lo segna con un'icona.
+CONFIG_KEYS = {
+    "manual": {"notes"},
+    "scim": {"base_url"},
+    "sso": {"url", "notes", "apk_url", "servizio"},
+}
 
 
 def validate_config(connector: str, config: dict[str, Any]) -> None:
