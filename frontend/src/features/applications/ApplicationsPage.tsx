@@ -1,4 +1,3 @@
-import { InfinityIcon } from "lucide-react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState, type FormEvent } from "react"
 
@@ -250,13 +249,16 @@ function ApplicationRow({
         <span className="font-medium">
           {app.name}
           {app.config.servizio && (
-            <InfinityIcon
-              role="img"
-              aria-label={`Sempre attiva: ${app.config.servizio}`}
-              className="ml-1.5 inline size-4 text-primary"
+            <span
+              title={`Gira sempre sulla VPS e riparte da sola: ${app.config.servizio}`}
+              className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 align-middle text-xs font-normal text-emerald-700 dark:text-emerald-400"
             >
-              <title>{`Sempre attiva sulla VPS, riparte da sola: ${app.config.servizio}`}</title>
-            </InfinityIcon>
+              <span
+                className="size-1.5 rounded-full bg-emerald-500"
+                aria-hidden
+              />
+              sempre attiva
+            </span>
           )}
           {!app.enabled && (
             <span className="font-normal text-muted-foreground">
