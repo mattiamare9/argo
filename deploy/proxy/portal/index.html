@@ -46,10 +46,11 @@
     .brand .argo-nome small { font-size: 12px; font-weight: 400; color: var(--muted); }
     @media (max-width: 560px) { .brand .argo-nome small { display: none; } }
     .brand .argo-nome b { font-weight: 600; color: var(--fg); }
-    .live { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500;
-      vertical-align: middle; background: color-mix(in srgb, #10b981 14%, transparent); color: #047857; }
-    :root[data-theme=dark] .live { color: #34d399; }
-    .live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #10b981; }
+    /* Sempre attiva (servizio acceso sulla VPS): un pallino verde che respira. */
+    .live { position: relative; display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: #10b981; vertical-align: middle; }
+    .live::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: #10b981; animation: respira 2.4s ease-out infinite; }
+    @keyframes respira { 0% { transform: scale(1); opacity: .6; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .live::after { animation: none; display: none; } }
     .who { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); min-width: 0; }
     .who b { color: var(--fg); font-weight: 600; }
     /* Pill chiaro/scuro: stessa forma della pill IT | EN del login. */
@@ -187,7 +188,7 @@
               open.className = 'open'; open.href = app.url; open.textContent = app.name;
               name.append(open);
             } else name.textContent = app.name;
-            if (app.sempre_attiva) name.append(Object.assign(document.createElement('span'), { className: 'live', textContent: 'sempre attiva', title: 'Gira sempre sul server e riparte da sola' }));
+            if (app.sempre_attiva) name.append(Object.assign(document.createElement('span'), { className: 'live', role: 'img', ariaLabel: 'Sempre attiva', title: 'Sempre attiva: gira sempre sul server e riparte da sola' }));
             card.querySelector('.host').textContent = app.url ? new URL(app.url).host : 'Non ancora pubblicata';
             // Stessa app anche per Android: stesso permesso, un bottone dentro la scheda.
             if (app.apk_url) {

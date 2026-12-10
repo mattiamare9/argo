@@ -193,6 +193,9 @@ function RoleMatrix({
                     className="sticky left-0 bg-card px-3 py-2 text-left font-medium whitespace-nowrap"
                   >
                     {app.name}
+                    {app.config.servizio && (
+                      <SempreAttiva servizio={app.config.servizio} />
+                    )}
                     {!app.enabled && (
                       <span className="font-normal text-muted-foreground">
                         {" "}
@@ -248,18 +251,6 @@ function ApplicationRow({
       <div className="flex min-w-0 flex-col">
         <span className="font-medium">
           {app.name}
-          {app.config.servizio && (
-            <span
-              title={`Gira sempre sulla VPS e riparte da sola: ${app.config.servizio}`}
-              className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2 py-0.5 align-middle text-xs font-normal text-emerald-700 dark:text-emerald-400"
-            >
-              <span
-                className="size-1.5 rounded-full bg-emerald-500"
-                aria-hidden
-              />
-              sempre attiva
-            </span>
-          )}
           {!app.enabled && (
             <span className="font-normal text-muted-foreground">
               {" "}
@@ -430,5 +421,20 @@ function NewApplicationForm() {
         </FieldGroup>
       </form>
     </section>
+  )
+}
+
+/** Pallino verde che «respira»: l'app ha un servizio sempre acceso sulla VPS. */
+function SempreAttiva({ servizio }: { servizio: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={`Sempre attiva: ${servizio}`}
+      title={`Sempre attiva sulla VPS, riparte da sola: ${servizio}`}
+      className="relative ml-2 inline-flex size-2 align-middle"
+    >
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 [animation-duration:2.4s] motion-reduce:hidden" />
+      <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+    </span>
   )
 }
