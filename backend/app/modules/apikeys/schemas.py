@@ -6,7 +6,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # Servizi raggiungibili dal ponte /api/relay/<app>/<servizio>/... (relay.py).
 Provider = Literal[
-    "claude", "openai", "enablebanking", "graph", "cm", "google", "gemini", "centropaghe"
+    "claude",
+    "openai",
+    "enablebanking",
+    "graph",
+    "cm",
+    "google",
+    "gemini",
+    "centropaghe",
+    "odoo",
+    "eplan",
 ]
 
 

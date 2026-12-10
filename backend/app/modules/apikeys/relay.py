@@ -36,11 +36,18 @@ UPSTREAMS = {
     "google": "https://places.googleapis.com",
     "gemini": "https://generativelanguage.googleapis.com",
     "centropaghe": "https://apicart-rilevaweb5.centropaghe.it",  # RilevaFullWeb (presenze)
+    "odoo": "",  # indirizzo nella chiave (tenant_id), vedi odoo_body
+    "eplan": "https://safetia.eplanweb.it/api",  # Eduplanweb
 }
+ODOO_DB = "safetia"  # shortcut: database fisso come nello script Reminder; nella chiave se cambia
+# Odoo: le app leggono soltanto (execute_kw con questi metodi), mai scritture.
+ODOO_READ = {"search_read", "read", "search_count", "fields_get", "name_get"}
 GRAPH_TOKEN_URL = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"  # noqa: S105
 # Token di Graph e del Centro Paghe per chiave: (versione della chiave, token, scadenza).
 _graph_tokens: dict[str, tuple[str, str, float]] = {}
 _cp_tokens: dict[str, tuple[str, str, float]] = {}
+_eplan_tokens: dict[str, tuple[str, str, float]] = {}
+_odoo_uids: dict[str, tuple[str, int]] = {}
 # Centro Paghe: solo letture del cartellino (Get…, ControlloPresente), mai scritture.
 CP_READ = re.compile(r"^API/CartellinoDati/CartellinoDati/(Get[A-Za-z]+|ControlloPresente)$")
 MAX_BODY = 30 * 1024 * 1024  # Whisper accetta audio fino a 25 MB
@@ -159,6 +166,10 @@ async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) 
         return {"authorization": f"Bearer {await graph_token(http, key, value)}"}
     if key.provider == "centropaghe":
         return {"authorization": f"Bearer {await centropaghe_token(http, key, value)}"}
+    if key.provider == "eplan":
+        return {"authorization": f"Bearer {await eplan_token(http, key, value)}"}
+    if key.provider == "odoo":
+        return {}  # la chiave va nel corpo: odoo_body
     try:
         return {"authorization": f"Bearer {enable_banking_jwt(value, key.client_id or '')}"}
     except ValueError as exc:
@@ -211,7 +222,10 @@ async def send(
         k: v for k, v in headers.items()
         if k not in DROP_REQUEST and not k.startswith(("x-forwarded-", "x-auth-request-"))
     }  # fmt: skip
-    url = f"{UPSTREAMS[key.provider]}/{path}" + (f"?{query}" if query else "")
+    base = (key.tenant_id or "").rstrip("/") if key.provider == "odoo" else UPSTREAMS[key.provider]
+    if key.provider == "odoo":
+        body = await odoo_body(http, settings, key, body)
+    url = f"{base}/{path}" + (f"?{query}" if query else "")
     request = http.build_request(method, url, headers=forward | auth, content=body, timeout=TIMEOUT)
     try:
         return await http.send(request, stream=True)
@@ -249,6 +263,92 @@ async def centropaghe_token(http: httpx.AsyncClient, key: ApiKey, password: str)
     return token
 
 
+async def eplan_token(http: httpx.AsyncClient, key: ApiKey, secret: str) -> str:
+    """Token di Eduplanweb (client credentials all'indirizzo nella chiave), riusato finché vale."""
+    version = key.updated_at.isoformat()
+    cached = _eplan_tokens.get(str(key.id))
+    if cached and cached[0] == version and cached[2] > time.time() + 30:
+        return cached[1]
+    try:
+        response = await http.post(
+            key.tenant_id or "",
+            data={
+                "grant_type": "client_credentials",
+                "client_id": key.client_id or "",
+                "client_secret": secret,
+            },
+            timeout=httpx.Timeout(30),
+        )
+    except httpx.HTTPError as exc:
+        raise RelayError(502, "Eduplanweb (login) non raggiungibile") from exc
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    if response.status_code != 200 or "access_token" not in body:
+        logger.warning(
+            "token Eduplanweb rifiutato per la chiave %s: %s", key.name, response.status_code
+        )
+        raise RelayError(502, f"Eduplanweb ha rifiutato la chiave «{key.name}»")
+    token = body["access_token"]
+    # lo script originale lo rinnovava ogni 4 minuti: senza expires_in si resta prudenti
+    _eplan_tokens[str(key.id)] = (version, token, time.time() + int(body.get("expires_in", 240)))
+    return token
+
+
+async def _odoo_rpc(http: httpx.AsyncClient, key: ApiKey, params: dict) -> object:
+    url = (key.tenant_id or "").rstrip("/") + "/jsonrpc"
+    try:
+        response = await http.post(
+            url,
+            json={"jsonrpc": "2.0", "method": "call", "id": 1, "params": params},
+            timeout=httpx.Timeout(60),
+        )
+        body = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise RelayError(502, "Odoo non raggiungibile") from exc
+    return body.get("result") if isinstance(body, dict) else None
+
+
+async def odoo_body(http: httpx.AsyncClient, settings: Settings, key: ApiKey, body: bytes) -> bytes:
+    """L'app manda execute_kw senza credenziali: [modello, metodo, argomenti, opzioni].
+
+    Argo aggiunge database, utente e chiave, e lascia passare solo le letture (ODOO_READ).
+    """
+    try:
+        call = json.loads(body or b"{}")
+        params = call["params"]
+        model, method, args, kwargs = params["args"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise RelayError(
+            400, "Per Odoo: params.args = [modello, metodo, argomenti, opzioni]"
+        ) from exc
+    if (
+        params.get("service") != "object"
+        or params.get("method") != "execute_kw"
+        or method not in ODOO_READ
+        or not isinstance(model, str)
+    ):
+        raise RelayError(403, "Da Odoo le app possono solo leggere")
+    secret = secrets.decrypt(settings, key.ciphertext)
+    version = key.updated_at.isoformat()
+    cached = _odoo_uids.get(str(key.id))
+    if cached and cached[0] == version:
+        uid = cached[1]
+    else:
+        uid = await _odoo_rpc(
+            http,
+            key,
+            {"service": "common", "method": "authenticate",
+             "args": [ODOO_DB, key.client_id or "", secret, {}]},
+        )  # fmt: skip
+        if not isinstance(uid, int) or uid <= 0:
+            raise RelayError(502, f"Odoo ha rifiutato utente o chiave «{key.name}»")
+        _odoo_uids[str(key.id)] = (version, uid)
+    params["args"] = [ODOO_DB, uid, secret, model, method, args, kwargs]
+    return json.dumps(call).encode()
+
+
 def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "") -> None:
     """Graph: solo /v1.0|beta/users/<casella della chiave>/…, più l'invio di una e-mail dalla
     propria casella (POST /users/<chi è collegato>/sendMail); tutto il resto è rifiutato.
@@ -256,6 +356,14 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "") -> N
     Senza questo, con i permessi "Applicazione" un'app potrebbe leggere o inviare da qualunque
     casella dell'azienda (altri utenti, /me, /users, $batch che contiene altre richieste).
     """
+    if key.provider == "odoo":
+        if method != "POST" or path != "jsonrpc":
+            raise RelayError(403, "Per Odoo si usa solo POST jsonrpc")
+        return
+    if key.provider == "eplan":
+        if method != "GET":
+            raise RelayError(403, "Da Eduplanweb le app possono solo leggere")
+        return
     if key.provider == "centropaghe":
         if not CP_READ.match(path):
             raise RelayError(403, "Dal Centro Paghe le app possono solo leggere il cartellino")

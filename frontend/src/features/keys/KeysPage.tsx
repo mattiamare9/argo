@@ -59,6 +59,8 @@ type Provider =
   | "google"
   | "gemini"
   | "centropaghe"
+  | "odoo"
+  | "eplan"
 const PROVIDERS: Record<Provider, string> = {
   claude: "Claude (Anthropic)",
   openai: "OpenAI (Whisper, GPT)",
@@ -68,6 +70,8 @@ const PROVIDERS: Record<Provider, string> = {
   google: "Google Maps (Places)",
   gemini: "Google Gemini (AI Studio)",
   centropaghe: "Centro Paghe (RilevaFullWeb, presenze)",
+  odoo: "Odoo (solo lettura)",
+  eplan: "Eduplanweb (solo lettura)",
 }
 const PROVIDER_ITEMS = [
   { value: "", label: "Nessuno: solo da conservare" },
@@ -600,6 +604,44 @@ function NewKeyForm({ apps }: { apps: App[] }) {
               </FieldDescription>
             </Field>
           )}
+          {(provider === "odoo" || provider === "eplan") && (
+            <>
+              <Field>
+                <FieldLabel htmlFor="key-tenant-id">
+                  {provider === "odoo"
+                    ? "Indirizzo di Odoo"
+                    : "Indirizzo del token"}
+                </FieldLabel>
+                <Input
+                  id="key-tenant-id"
+                  name="tenant_id"
+                  type="url"
+                  required
+                  maxLength={100}
+                  pattern="https://.*"
+                  placeholder="https://…"
+                  autoComplete="off"
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="key-client-id">
+                  {provider === "odoo" ? "Utente (email)" : "Client ID"}
+                </FieldLabel>
+                <Input
+                  id="key-client-id"
+                  name="client_id"
+                  required
+                  maxLength={200}
+                  autoComplete="off"
+                />
+                <FieldDescription>
+                  {provider === "odoo"
+                    ? "Le righe $ApiUrl e $Email del vecchio file chiavi. Argo fa da sé il login e lascia alle app solo le letture."
+                    : "Le righe $TokenUrlManuale e $ClientId del vecchio file chiavi. Argo chiede da sé il token e lascia alle app solo le letture (GET)."}
+                </FieldDescription>
+              </Field>
+            </>
+          )}
           {provider === "enablebanking" && (
             <Field>
               <FieldLabel htmlFor="key-client-id">ID applicazione</FieldLabel>
@@ -626,7 +668,11 @@ function NewKeyForm({ apps }: { apps: App[] }) {
                     ? "Product token"
                     : provider === "centropaghe"
                       ? "Password API"
-                      : "Chiave"}
+                      : provider === "odoo"
+                        ? "Chiave API ($ClientSecret)"
+                        : provider === "eplan"
+                          ? "Segreto client ($ClientSecret)"
+                          : "Chiave"}
             </FieldLabel>
             {provider === "enablebanking" ? (
               <>

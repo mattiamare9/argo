@@ -173,7 +173,7 @@ async def test_unknown_service_and_oversized_upload(api, session, upstreams) -> 
     )
     await session.flush()
     headers = {"Authorization": "Bearer mario"}
-    assert (await api.get("/api/relay/sopralluogo/odoo/x", headers=headers)).status_code == 404
+    assert (await api.get("/api/relay/sopralluogo/nessuno/x", headers=headers)).status_code == 404
     big = await api.post(
         "/api/relay/sopralluogo/claude/v1/x", headers=headers, content=b"0" * (31 * 1024 * 1024)
     )
@@ -415,3 +415,101 @@ async def test_centropaghe_logs_in_once_and_only_reads_the_cartellino(api, login
         )
         assert blocked.status_code == 403, path
     assert len(fake.seen) == 3
+
+
+class OdooEplan:
+    """Odoo (jsonrpc) ed Eduplanweb (token + API): ricordano cosa hanno ricevuto."""
+
+    def __init__(self) -> None:
+        self.seen: list[httpx.Request] = []
+        self.logins = 0
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/userinfo"):
+            user = USERS.get(request.headers.get("authorization", ""))
+            return httpx.Response(200, json=user) if user else httpx.Response(401)
+        if request.url.path == "/connect/token":
+            self.logins += 1
+            return httpx.Response(200, json={"access_token": "EP-TOKEN", "expires_in": 3600})
+        body = json.loads(request.content or b"{}")
+        if body.get("params", {}).get("service") == "common":
+            self.logins += 1
+            return httpx.Response(200, json={"result": 7})
+        self.seen.append(request)
+        # in streaming, come un servizio vero
+        return httpx.Response(200, stream=httpx.ByteStream(b'{"result": []}'))
+
+
+async def test_odoo_adds_credentials_in_the_body_and_only_reads(api, login_as) -> None:
+    from app.modules.apikeys import relay
+
+    relay._odoo_uids.clear()
+    fake = OdooEplan()
+    state = api._transport.app.state
+    state.settings = Settings(database_url="x", secrets_key=Fernet.generate_key().decode())
+    state.http = httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    await login_as(api, "iam-admin")
+    key = {"name": "Odoo", "provider": "odoo", "value": "odoo-key", "used_by": ["sopralluogo"]}
+    missing = await api.post("/api/keys", json=key | {"client_id": "a@x.it"}, headers=CSRF)
+    assert missing.status_code == 409
+    full = key | {"client_id": "a@x.it", "tenant_id": "https://safetia.odoo.com"}
+    assert (await api.post("/api/keys", json=full, headers=CSRF)).status_code == 201
+
+    api.cookies.clear()
+    mario = {"Authorization": "Bearer mario"}
+    url = "/api/relay/sopralluogo/odoo/jsonrpc"
+
+    def call(method: str, service: str = "object") -> dict:
+        args = ["account.move", method, [[]], {"fields": ["name"]}]
+        return {"jsonrpc": "2.0", "method": "call", "params": {
+            "service": service, "method": "execute_kw", "args": args}}  # fmt: skip
+
+    for _ in range(2):
+        assert (await api.post(url, json=call("search_read"), headers=mario)).status_code == 200
+    assert fake.logins == 1  # uid riusato
+    sent = fake.seen[-1]
+    assert str(sent.url) == "https://safetia.odoo.com/jsonrpc"
+    assert json.loads(sent.content)["params"]["args"][:5] == [
+        "safetia",
+        7,
+        "odoo-key",
+        "account.move",
+        "search_read",
+    ]
+    for body in (call("write"), call("unlink"), call("search_read", "common"), {"x": 1}):
+        assert (await api.post(url, json=body, headers=mario)).status_code in (400, 403)
+    other = await api.post("/api/relay/sopralluogo/odoo/web/session", json={}, headers=mario)
+    assert other.status_code == 403
+    assert len(fake.seen) == 2
+
+
+async def test_eplan_gets_a_token_and_only_allows_get(api, login_as) -> None:
+    from app.modules.apikeys import relay
+
+    relay._eplan_tokens.clear()
+    fake = OdooEplan()
+    state = api._transport.app.state
+    state.settings = Settings(database_url="x", secrets_key=Fernet.generate_key().decode())
+    state.http = httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    await login_as(api, "iam-admin")
+    key = {
+        "name": "Eplan", "provider": "eplan", "value": "ep-secret", "used_by": ["sopralluogo"],
+        "client_id": "website", "tenant_id": "https://safetia.eplanweb.it/connect/token",
+    }  # fmt: skip
+    assert (await api.post("/api/keys", json=key, headers=CSRF)).status_code == 201
+    bad = await api.post(
+        "/api/keys", json=key | {"name": "E2", "tenant_id": "http://x"}, headers=CSRF
+    )
+    assert bad.status_code == 409
+
+    api.cookies.clear()
+    mario = {"Authorization": "Bearer mario"}
+    for _ in range(2):
+        ok = await api.get("/api/relay/sopralluogo/eplan/Aziende?q=1", headers=mario)
+        assert ok.status_code == 200
+    assert fake.logins == 1
+    sent = fake.seen[-1]
+    assert str(sent.url) == "https://safetia.eplanweb.it/api/Aziende?q=1"
+    assert sent.headers["authorization"] == "Bearer EP-TOKEN"
+    blocked = await api.post("/api/relay/sopralluogo/eplan/Aziende", json={}, headers=mario)
+    assert blocked.status_code == 403

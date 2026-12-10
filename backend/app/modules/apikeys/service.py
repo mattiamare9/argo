@@ -14,6 +14,8 @@ from app.modules.apikeys.schemas import ApiKeyIn, ApiKeyOut, ApiKeyUpdate
 
 MAILBOX = re.compile(r"^[^@\s/]+@[^@\s/]+\.[^@\s/]+$")
 TENANT = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.-]{0,99}$")  # GUID o dominio: va nell'URL del login
+# Odoo e token di Eduplanweb: indirizzo scelto da chi carica la chiave (solo https).
+HTTPS_URL = re.compile(r"^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$")
 
 
 class KeyNotFound(LookupError):
@@ -75,6 +77,12 @@ def _check_provider(
         raise KeyConflict("Per Microsoft Graph serve la casella a cui limitare le app")
     if provider == "centropaghe" and not client_id:
         raise KeyConflict("Per il Centro Paghe serve l'utente API")
+    if provider in ("odoo", "eplan") and not (client_id and HTTPS_URL.match(tenant_id or "")):
+        raise KeyConflict(
+            "Per Odoo servono l'utente (email) e l'indirizzo https"
+            if provider == "odoo"
+            else "Per Eduplanweb servono il client ID e l'indirizzo https del token"
+        )
     if provider != "enablebanking":
         return
     if not client_id:
