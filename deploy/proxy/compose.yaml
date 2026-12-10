@@ -54,6 +54,9 @@ services:
       # entro 5 minuti anche dalle app già aperte.
       OAUTH2_PROXY_COOKIE_REFRESH: 4m  # prima che scada il token (5 min): il ponte lo usa
       OAUTH2_PROXY_COOKIE_EXPIRE: 168h
+      # La pagina di login può restare aperta a lungo (ChiChiama all'avvio del PC): senza questo dopo 15 min
+      # il ritorno dal login fallisce e si finisce su Argo invece che nell'app.
+      OAUTH2_PROXY_CSRF_EXPIRE: 12h
       OAUTH2_PROXY_EMAIL_DOMAINS: "*"
       OAUTH2_PROXY_SCOPE: openid email profile
       OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
