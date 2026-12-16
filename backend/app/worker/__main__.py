@@ -37,6 +37,8 @@ async def run(stop: asyncio.Event) -> None:
                     if time.monotonic() - last_beat >= jobs.HEARTBEAT_INTERVAL.total_seconds():
                         await jobs.beat(db, WORKER_ID)
                         last_beat = time.monotonic()
+                        # ruoli, matrice, app nuove: i gruppi app-<slug> seguono (solo chi cambia)
+                        await provisioning.reconcile_app_groups(db)
                     worked = await jobs.run_once(db, handlers)
             except Exception:  # DB momentaneamente irraggiungibile: aspetta e riprova
                 logger.exception("ciclo del worker fallito")
