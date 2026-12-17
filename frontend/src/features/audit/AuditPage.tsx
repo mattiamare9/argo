@@ -53,6 +53,7 @@ const ACTIONS: Record<string, string> = {
   "employee.updated": "Dati aggiornati",
   "employee.renamed": "Nome cambiato: accesso sospeso",
   "employee.access_granted": "Invitato",
+  "employee.invite_resent": "Invito reinviato",
   "employee.roles_changed": "Ruolo cambiato",
   "employee.name_review_resolved": "Cambio di nome deciso",
   "sync.snapshot_applied": "Lettura del file applicata",

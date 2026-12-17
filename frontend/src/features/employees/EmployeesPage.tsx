@@ -94,6 +94,38 @@ function useInvite() {
   })
 }
 
+/** Rimanda la mail della passkey a chi è già invitato: un clic, una conferma. */
+function ResendInvite({ employee }: { employee: Employee }) {
+  const name = `${employee.first_name} ${employee.last_name}`
+  const resend = useMutation({
+    mutationFn: () =>
+      apiPost(`/api/provisioning/invitations/${employee.employee_id}/resend`),
+  })
+  if (resend.isSuccess) return <span className="text-line">Mail reinviata</span>
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={resend.isPending}
+        aria-label={`Reinvia l'invito a ${name}`}
+        onClick={() =>
+          window.confirm(
+            `Rimandare la mail per la passkey a ${employee.email}?`
+          ) && resend.mutate()
+        }
+      >
+        Reinvia
+      </Button>
+      {resend.isError && (
+        <span role="alert" className="text-sm text-destructive">
+          {resend.error.message}
+        </span>
+      )}
+    </span>
+  )
+}
+
 function accessLabel(e: Employee): string {
   if (e.status === "INACTIVE") return "—"
   if (e.access === "review") return "Sospeso: verifica il nome"
@@ -534,6 +566,11 @@ export function EmployeesPage() {
                       >
                         Invita
                       </Button>
+                    ) : e.status === "ACTIVE" && e.access === "granted" ? (
+                      <span className="flex items-center gap-3">
+                        <span className="text-muted-foreground">Invitato</span>
+                        <ResendInvite employee={e} />
+                      </span>
                     ) : (
                       <span
                         className={cn(

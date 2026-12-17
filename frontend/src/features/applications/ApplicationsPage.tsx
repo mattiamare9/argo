@@ -1,7 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import {
+  CircleDashedIcon,
+  GlobeIcon,
+  NotebookPenIcon,
+  NotebookTextIcon,
+} from "lucide-react"
 import { useState, type FormEvent } from "react"
 
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import {
   Field,
   FieldDescription,
@@ -174,6 +187,18 @@ function RoleMatrix({
                 <th className="sticky left-0 bg-card px-3 py-2 text-left font-medium">
                   App
                 </th>
+                <th
+                  scope="col"
+                  className="px-2 py-2 text-center align-bottom text-xs font-medium"
+                >
+                  Online
+                </th>
+                <th
+                  scope="col"
+                  className="px-2 py-2 text-center align-bottom text-xs font-medium"
+                >
+                  Note
+                </th>
                 {columns.map((role) => (
                   <th
                     key={role.slug}
@@ -203,6 +228,12 @@ function RoleMatrix({
                       </span>
                     )}
                   </th>
+                  <td className="px-2 py-2 text-center">
+                    <Online app={app} />
+                  </td>
+                  <td className="px-2 py-2 text-center">
+                    <Notes app={app} isAdmin={isAdmin} />
+                  </td>
                   {columns.map((role) => {
                     const admin = role.slug === ADMIN_ROLE
                     return (
@@ -436,5 +467,107 @@ function SempreAttiva({ servizio }: { servizio: string }) {
       <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 [animation-duration:2.4s] motion-reduce:hidden" />
       <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
     </span>
+  )
+}
+
+type Site = { configured: boolean; source: "none" | "argo" | "external" }
+
+/** Stessa query di «Pubblicazione» (chiave ["site", id]): una sola richiesta per app. */
+function Online({ app }: { app: Application }) {
+  const site = useQuery({
+    queryKey: ["site", app.id],
+    queryFn: () => apiGet<Site>(`/api/applications/${app.id}/site`),
+  })
+  if (!site.data?.configured) return null
+  const label =
+    site.data.source === "external"
+      ? "Pubblicata da GitHub"
+      : site.data.source === "argo"
+        ? "Pubblicata da Argo"
+        : "Non ancora pubblicata"
+  const Icon = site.data.source === "none" ? CircleDashedIcon : GlobeIcon
+  return (
+    <span role="img" aria-label={`${app.name}: ${label}`} title={label}>
+      <Icon
+        aria-hidden
+        className={`mx-auto size-4 ${site.data.source === "none" ? "text-muted-foreground" : "text-line"}`}
+      />
+    </span>
+  )
+}
+
+/** Blocco note dell'app (config.notes): pieno e colorato se c'è scritto qualcosa. */
+function Notes({ app, isAdmin }: { app: Application; isAdmin: boolean }) {
+  const notes = app.config.notes ?? ""
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState(notes)
+  const client = useQueryClient()
+  const save = useMutation({
+    mutationFn: (value: string) => {
+      const config: Application["config"] = { ...app.config, notes: value }
+      if (!value) delete config.notes // vuote: la chiave sparisce
+      return send("PATCH", `/api/applications/${app.id}`, { config })
+    },
+    onSuccess: () => setOpen(false),
+    onSettled: () => client.invalidateQueries({ queryKey: ["applications"] }),
+  })
+  const Icon = notes ? NotebookTextIcon : NotebookPenIcon
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next)
+        if (next) setText(notes)
+        save.reset()
+      }}
+    >
+      <DialogTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Note di ${app.name}${notes ? " (ci sono note)" : ""}`}
+            title={notes ? notes.slice(0, 200) : "Nessuna nota"}
+          />
+        }
+      >
+        <Icon
+          aria-hidden
+          className={
+            notes ? "text-pending-foreground" : "text-muted-foreground"
+          }
+        />
+      </DialogTrigger>
+      <DialogContent className="gap-4 p-6 sm:max-w-xl">
+        <DialogTitle>Note · {app.name}</DialogTitle>
+        <DialogDescription>
+          Promemoria su questa app: cosa cambiare, a chi chiedere, idee.
+        </DialogDescription>
+        <textarea
+          aria-label={`Note di ${app.name}`}
+          className="min-h-48 w-full rounded-md border bg-transparent px-3 py-2 text-sm"
+          value={text}
+          readOnly={!isAdmin}
+          maxLength={5000}
+          onChange={(event) => setText(event.target.value)}
+        />
+        {save.isError && (
+          <p role="alert" className="text-sm text-destructive">
+            {save.error.message}
+          </p>
+        )}
+        {isAdmin && (
+          <div className="flex justify-end">
+            <Button
+              disabled={save.isPending || text.trim() === notes}
+              onClick={() => save.mutate(text.trim())}
+            >
+              Salva
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
   )
 }

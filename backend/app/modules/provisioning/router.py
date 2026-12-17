@@ -1,11 +1,12 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
 from app.modules import audit, employees, jobs
+from app.modules.identity import IdentityError
 from app.modules.provisioning import service
 from app.modules.provisioning.service import PlateOut, RunOut, board, list_runs
 from app.modules.sessions import CurrentUser, require_csrf, require_role
@@ -93,6 +94,38 @@ async def invite(
         raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
     await db.commit()
     return {"invited": len(runs)}
+
+
+@router.post("/invitations/{employee_id}/resend", dependencies=[Depends(require_csrf)])
+async def resend_invite(
+    employee_id: str,
+    request: Request,
+    user: CurrentUser = Depends(DASHBOARD),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """Rimanda l'email per la passkey a chi è già invitato (mail persa o scaduta)."""
+    employee = await employees.get(db, employee_id)
+    if employee is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dipendente non trovato")
+    if not employee.live:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Si reinvia solo a chi è attivo e invitato")
+    identity = request.app.state.identity
+    if identity is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Keycloak non è configurato")
+    try:
+        await identity.send_enrollment(employee.employee_id)
+    except IdentityError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"Invio non riuscito: {exc}") from exc
+    await audit.record(
+        db,
+        actor=f"user:{user.username}",
+        action="employee.invite_resent",
+        outcome="success",
+        target_type="employee",
+        target_id=employee.employee_id,
+    )
+    await db.commit()
+    return {"status": "sent"}
 
 
 @router.post("/name-reviews/{employee_id}", dependencies=[Depends(require_csrf)])

@@ -353,6 +353,12 @@ async def test_snapshot_to_offboarding_end_to_end(api, session, login_as, identi
         "/api/provisioning/invitations", json={"employee_ids": ["E001"]}, headers=csrf
     )
     assert again.status_code == 409
+    resend = "/api/provisioning/invitations/E001/resend"
+    api._transport.app.state.identity = identity
+    assert (await api.post(resend, headers=csrf)).json() == {"status": "sent"}
+    assert ("send_enrollment", "E001") in identity.calls
+    missing = await api.post("/api/provisioning/invitations/E999/resend", headers=csrf)
+    assert missing.status_code == 404
     await drain(session, handlers)
     await api.post("/api/v1/sync/snapshots", json=body("INACTIVE"), headers=headers)
     await drain(session, handlers)
