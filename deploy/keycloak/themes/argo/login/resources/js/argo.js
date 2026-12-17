@@ -49,3 +49,18 @@ window.addEventListener("load", () => {
   const button = document.querySelector("button#authenticateWebAuthnButton");
   if (button && !document.querySelector(".pf-v5-c-alert.pf-m-danger")) button.click();
 });
+
+// "Cookie non trovato" (pagina di login rimasta aperta dopo la chiusura del browser): si torna
+// all'app, che riavvia il login. Una sola volta per minuto: con i cookie bloccati non va in loop.
+document.addEventListener("DOMContentLoaded", () => {
+  const back = document.querySelector("a#backToApplication[data-argo-auto]");
+  if (!back) return;
+  try {
+    const last = Number(sessionStorage.getItem("argoCookieRetry") || 0);
+    if (Date.now() - last < 60000) return;
+    sessionStorage.setItem("argoCookieRetry", String(Date.now()));
+  } catch {
+    return; // storage bloccato = cookie bloccati: resta il messaggio
+  }
+  location.replace(back.href);
+});
