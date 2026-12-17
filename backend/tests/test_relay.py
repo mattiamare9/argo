@@ -528,3 +528,84 @@ async def test_eplan_gets_a_token_and_only_allows_get(api, login_as) -> None:
     assert sent.headers["authorization"] == "Bearer EP-TOKEN"
     blocked = await api.post("/api/relay/sopralluogo/eplan/Aziende", json={}, headers=mario)
     assert blocked.status_code == 403
+
+
+class Dropbox:
+    """Dropbox: login (codice e refresh), account di un team, link della cartella, caricamenti."""
+
+    def __init__(self) -> None:
+        self.seen: list[httpx.Request] = []
+        self.refreshes = 0
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if path.endswith("/userinfo"):
+            user = USERS.get(request.headers.get("authorization", ""))
+            return httpx.Response(200, json=user) if user else httpx.Response(401)
+        if path == "/oauth2/token":
+            form = dict(httpx.QueryParams(request.content.decode()))
+            if form["grant_type"] == "authorization_code":
+                if form["code"] != "CODICE" or form["client_secret"] != "app-secret":
+                    return httpx.Response(400, json={"error": "invalid_grant"})
+                return httpx.Response(200, json={"access_token": "A0", "refresh_token": "R1"})
+            assert form["refresh_token"] == "R1" and form["client_id"] == "app-key"
+            self.refreshes += 1
+            return httpx.Response(200, json={"access_token": "A1", "expires_in": 14400})
+        if path == "/2/users/get_current_account":
+            info = {".tag": "team", "root_namespace_id": "99", "home_namespace_id": "11"}
+            return httpx.Response(200, json={"root_info": info})
+        if path == "/2/sharing/get_shared_link_metadata":
+            assert request.headers["dropbox-api-path-root"] == '{".tag": "root", "root": "99"}'
+            assert json.loads(request.content) == {"url": "https://www.dropbox.com/scl/fo/x"}
+            return httpx.Response(200, json={".tag": "folder", "path_lower": "/doc-sa/movim"})
+        self.seen.append(request)
+        return httpx.Response(200, stream=httpx.ByteStream(b'{"name": "f.xlsx"}'))
+
+
+async def test_dropbox_connects_with_a_code_and_uploads_only_into_its_folder(api, login_as) -> None:
+    from app.modules.apikeys import relay
+
+    relay._dropbox_tokens.clear()
+    fake = Dropbox()
+    state = api._transport.app.state
+    state.settings = Settings(database_url="x", secrets_key=Fernet.generate_key().decode())
+    state.http = httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    await login_as(api, "iam-admin")
+    key = {
+        "name": "Dropbox", "provider": "dropbox", "value": "app-secret", "client_id": "app-key",
+        "tenant_id": "https://www.dropbox.com/scl/fo/x", "used_by": ["movimentibanca"],
+    }  # fmt: skip
+    assert (await api.post("/api/keys", json=key, headers=CSRF)).status_code == 409  # niente codice
+    wrong = await api.post("/api/keys", json=key | {"code": "VECCHIO"}, headers=CSRF)
+    assert wrong.status_code == 409 and "invalid_grant" in wrong.json()["detail"]
+    created = await api.post("/api/keys", json=key | {"code": "CODICE"}, headers=CSRF)
+    assert created.status_code == 201 and created.json()["tenant_id"] == "/doc-sa/movim"
+    replace = await api.patch(
+        f"/api/keys/{created.json()['id']}", json={"value": "x"}, headers=CSRF
+    )
+    assert replace.status_code == 409  # si ricollega solo con un codice nuovo
+
+    api.cookies.clear()
+    url = "/api/relay/movimentibanca/dropbox/2/files/upload"
+
+    def upload(name: str) -> dict:
+        arg = json.dumps({"path": name, "mode": "add", "autorename": True})
+        return {"Authorization": "Bearer mario", "Dropbox-API-Arg": arg}
+
+    for _ in range(2):
+        ok = await api.post(url, content=b"xlsx", headers=upload("/API UniCredit.xlsx"))
+        assert ok.status_code == 200
+    assert fake.refreshes == 1  # token riusato
+    sent = fake.seen[-1]
+    assert str(sent.url) == "https://content.dropboxapi.com/2/files/upload"
+    assert sent.headers["authorization"] == "Bearer A1" and sent.content == b"xlsx"
+    assert json.loads(sent.headers["dropbox-api-arg"]) == {
+        "path": "/doc-sa/movim/API UniCredit.xlsx", "mode": "add", "autorename": True}  # fmt: skip
+    assert sent.headers["dropbox-api-path-root"] == '{".tag": "root", "root": "99"}'
+    for name in ("../altro.xlsx", "/sotto/f.xlsx", ""):
+        assert (await api.post(url, content=b"x", headers=upload(name))).status_code == 403
+    other = await api.post(
+        "/api/relay/movimentibanca/dropbox/2/files/delete_v2", json={}, headers=upload("f")
+    )
+    assert other.status_code == 403
+    assert len(fake.seen) == 2

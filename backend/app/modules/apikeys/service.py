@@ -2,6 +2,7 @@ import re
 import uuid
 from datetime import UTC, datetime
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -124,16 +125,40 @@ async def list_keys(db: AsyncSession) -> list[ApiKeyOut]:
     return [ApiKeyOut.model_validate(k) for k in rows]
 
 
-async def create(db: AsyncSession, settings: Settings, data: ApiKeyIn, *, actor: str) -> ApiKeyOut:
+async def create(
+    db: AsyncSession,
+    settings: Settings,
+    data: ApiKeyIn,
+    *,
+    actor: str,
+    http: httpx.AsyncClient | None = None,
+) -> ApiKeyOut:
     client_id = (data.client_id or "").strip() or None
     tenant_id = (data.tenant_id or "").strip() or None
     mailbox = (data.mailbox or "").strip().lower() or None
     _check_provider(data.provider, client_id, data.value.strip(), tenant_id, mailbox)
+    stored = data.value.strip()
+    if data.provider == "dropbox":
+        from app.modules.apikeys import relay
+
+        if not (client_id and tenant_id and (data.code or "").strip() and http):
+            raise KeyConflict(
+                "Per Dropbox servono App key, App secret, il codice dell'autorizzazione e il "
+                "link della cartella"
+            )
+        try:
+            stored, tenant_id = await relay.dropbox_connect(
+                http, client_id, stored, (data.code or "").strip(), tenant_id
+            )
+        except relay.RelayError as exc:
+            raise KeyConflict(str(exc)) from exc
+    elif len(tenant_id or "") > 100:
+        raise KeyConflict("Indirizzo o tenant troppo lungo (al massimo 100 caratteri)")
     key = ApiKey(
         id=uuid.uuid4(),
         name=data.name.strip(),
         description=data.description.strip(),
-        ciphertext=_encrypt(settings, data.value.strip()),
+        ciphertext=_encrypt(settings, stored),
         hint=_hint(data.value.strip()),
         used_by=sorted(set(data.used_by)),
         provider=data.provider,
@@ -158,6 +183,13 @@ async def update(
     if key is None:
         raise KeyNotFound(str(key_id))
     changes = data.model_dump(exclude_unset=True)
+    connection = {"provider", "value", "client_id", "tenant_id"}
+    if (data.provider if "provider" in changes else key.provider) == "dropbox" and connection & set(
+        changes
+    ):
+        raise KeyConflict(
+            "Dropbox va ricollegato con un codice nuovo: elimina la chiave e aggiungila di nuovo"
+        )
     if any(changes.get(f, "") is None for f in ("name", "value", "description", "used_by")):
         raise KeyConflict("Nessun campo può essere vuoto")
     if data.name is not None:

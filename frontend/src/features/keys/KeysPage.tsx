@@ -69,6 +69,7 @@ type Provider =
   | "odoo"
   | "eplan"
   | "brevo"
+  | "dropbox"
 const PROVIDERS: Record<Provider, string> = {
   claude: "Claude (Anthropic)",
   openai: "OpenAI (Whisper, GPT)",
@@ -81,6 +82,7 @@ const PROVIDERS: Record<Provider, string> = {
   odoo: "Odoo (solo lettura)",
   eplan: "Eduplanweb (solo lettura)",
   brevo: "Brevo (email marketing e transazionali)",
+  dropbox: "Dropbox (caricare file in una cartella)",
 }
 const PROVIDER_ITEMS = [
   { value: "", label: "Nessuno: solo da conservare" },
@@ -480,6 +482,7 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
   const client = useQueryClient()
   const [open, setOpen] = useState(false)
   const [provider, setProvider] = useState<Provider | "">("")
+  const [appKey, setAppKey] = useState("")
   const create = useMutation({
     mutationFn: (body: unknown) => apiPost("/api/keys", body),
     onSuccess: () => client.invalidateQueries({ queryKey: ["keys"] }),
@@ -498,6 +501,7 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
         client_id: String(form.get("client_id") ?? "").trim() || null,
         tenant_id: String(form.get("tenant_id") ?? "").trim() || null,
         mailbox: String(form.get("mailbox") ?? "").trim() || null,
+        code: String(form.get("code") ?? "").trim() || null,
       },
       {
         onSuccess: () => changeOpen(false),
@@ -509,6 +513,7 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
     setOpen(next)
     if (!next) {
       setProvider("")
+      setAppKey("")
       create.reset()
     }
   }
@@ -658,6 +663,69 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
                 </Field>
               </>
             )}
+            {provider === "dropbox" && (
+              <>
+                <Field>
+                  <FieldLabel htmlFor="key-client-id">App key</FieldLabel>
+                  <Input
+                    id="key-client-id"
+                    name="client_id"
+                    required
+                    maxLength={200}
+                    autoComplete="off"
+                    value={appKey}
+                    onChange={(e) => setAppKey(e.target.value.trim())}
+                  />
+                  <FieldDescription>
+                    Dall'app creata su dropbox.com/developers/apps, scheda
+                    Settings.
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="key-tenant-id">Cartella</FieldLabel>
+                  <Input
+                    id="key-tenant-id"
+                    name="tenant_id"
+                    required
+                    maxLength={500}
+                    placeholder="https://www.dropbox.com/scl/fo/…"
+                    autoComplete="off"
+                  />
+                  <FieldDescription>
+                    Il link condiviso della cartella (o il suo percorso): le app
+                    caricano file solo lì dentro.
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="key-code">
+                    Codice dell'autorizzazione
+                  </FieldLabel>
+                  <Input
+                    id="key-code"
+                    name="code"
+                    required
+                    maxLength={500}
+                    autoComplete="off"
+                  />
+                  <FieldDescription>
+                    {appKey ? (
+                      <a
+                        className="underline underline-offset-3"
+                        href={`https://www.dropbox.com/oauth2/authorize?client_id=${encodeURIComponent(appKey)}&response_type=code&token_access_type=offline`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Autorizza su Dropbox
+                      </a>
+                    ) : (
+                      "Scrivi l'App key: comparirà il link per autorizzare"
+                    )}
+                    , premi «Consenti» e incolla qui il codice. Vale pochi
+                    minuti: salva subito.
+                  </FieldDescription>
+                </Field>
+              </>
+            )}
             {provider === "enablebanking" && (
               <Field>
                 <FieldLabel htmlFor="key-client-id">ID applicazione</FieldLabel>
@@ -691,7 +759,9 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
                             ? "Segreto client ($ClientSecret)"
                             : provider === "brevo"
                               ? "Chiave API (xkeysib-…)"
-                              : "Chiave"}
+                              : provider === "dropbox"
+                                ? "App secret"
+                                : "Chiave"}
               </FieldLabel>
               {provider === "enablebanking" ? (
                 <>

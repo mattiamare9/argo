@@ -39,7 +39,9 @@ UPSTREAMS = {
     "odoo": "",  # indirizzo nella chiave (tenant_id), vedi odoo_body
     "eplan": "https://safetia.eplanweb.it/api",  # Eduplanweb
     "brevo": "https://api.brevo.com",
+    "dropbox": "https://content.dropboxapi.com",  # solo 2/files/upload nella cartella della chiave
 }
+DROPBOX_API = "https://api.dropboxapi.com"
 ODOO_DB = "safetia"  # shortcut: database fisso come nello script Reminder; nella chiave se cambia
 # Odoo: le app leggono soltanto (execute_kw con questi metodi), mai scritture.
 ODOO_READ = {"search_read", "read", "search_count", "fields_get", "name_get"}
@@ -49,6 +51,7 @@ _graph_tokens: dict[str, tuple[str, str, float]] = {}
 _cp_tokens: dict[str, tuple[str, str, float]] = {}
 _eplan_tokens: dict[str, tuple[str, str, float]] = {}
 _odoo_uids: dict[str, tuple[str, int]] = {}
+_dropbox_tokens: dict[str, tuple[str, str, float]] = {}
 # Centro Paghe: solo letture del cartellino (Get…, ControlloPresente), mai scritture.
 CP_READ = re.compile(r"^API/CartellinoDati/CartellinoDati/(Get[A-Za-z]+|ControlloPresente)$")
 MAX_BODY = 30 * 1024 * 1024  # Whisper accetta audio fino a 25 MB
@@ -173,6 +176,8 @@ async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) 
         return {"authorization": f"Bearer {await eplan_token(http, key, value)}"}
     if key.provider == "odoo":
         return {}  # la chiave va nel corpo: odoo_body
+    if key.provider == "dropbox":
+        return await dropbox_headers(http, key, value)
     try:
         return {"authorization": f"Bearer {enable_banking_jwt(value, key.client_id or '')}"}
     except ValueError as exc:
@@ -228,6 +233,8 @@ async def send(
     base = (key.tenant_id or "").rstrip("/") if key.provider == "odoo" else UPSTREAMS[key.provider]
     if key.provider == "odoo":
         body = await odoo_body(http, settings, key, body)
+    if key.provider == "dropbox":
+        forward["dropbox-api-arg"] = dropbox_arg(key, forward.get("dropbox-api-arg"))
     url = f"{base}/{path}" + (f"?{query}" if query else "")
     request = http.build_request(method, url, headers=forward | auth, content=body, timeout=TIMEOUT)
     try:
@@ -367,6 +374,12 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "") -> N
         if method != "GET":
             raise RelayError(403, "Da Eduplanweb le app possono solo leggere")
         return
+    if key.provider == "dropbox":
+        if method != "POST" or path != "2/files/upload":
+            raise RelayError(
+                403, "Su Dropbox le app possono solo caricare file (POST 2/files/upload)"
+            )
+        return
     if key.provider == "centropaghe":
         if not CP_READ.match(path):
             raise RelayError(403, "Dal Centro Paghe le app possono solo leggere il cartellino")
@@ -395,3 +408,99 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "") -> N
 
 def response_headers(response: httpx.Response) -> dict[str, str]:
     return {k: v for k, v in response.headers.items() if k.lower() not in DROP_RESPONSE}
+
+
+async def _dropbox(http: httpx.AsyncClient, url: str, **kwargs: object) -> dict:
+    try:
+        response = await http.post(url, timeout=httpx.Timeout(30), **kwargs)  # type: ignore[arg-type]
+        body = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise RelayError(502, "Dropbox non raggiungibile") from exc
+    if response.status_code != 200 or not isinstance(body, dict):
+        reason = body.get("error_summary") or body.get("error_description") or body.get("error")
+        raise RelayError(502, f"Dropbox ha rifiutato: {str(reason or response.status_code)[:200]}")
+    return body
+
+
+def _path_root(root: str | None) -> dict[str, str]:
+    """Account di un team: i percorsi partono dallo spazio del team, non da quello personale."""
+    return {"dropbox-api-path-root": json.dumps({".tag": "root", "root": root})} if root else {}
+
+
+async def dropbox_connect(
+    http: httpx.AsyncClient, app_key: str, app_secret: str, code: str, link: str
+) -> tuple[str, str]:
+    """Al salvataggio: codice → refresh token, link della cartella → percorso.
+
+    Restituisce il valore da cifrare (segreto, refresh token, radice del team) e la cartella.
+    """
+    tokens = await _dropbox(
+        http,
+        f"{DROPBOX_API}/oauth2/token",
+        data={
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": app_key,
+            "client_secret": app_secret,
+        },
+    )
+    auth = {"authorization": f"Bearer {tokens['access_token']}"}
+    account = await _dropbox(http, f"{DROPBOX_API}/2/users/get_current_account", headers=auth)
+    info = account.get("root_info") or {}
+    root = info.get("root_namespace_id")
+    root = root if root and root != info.get("home_namespace_id") else None
+    folder = link
+    if link.startswith("https://"):
+        meta = await _dropbox(
+            http,
+            f"{DROPBOX_API}/2/sharing/get_shared_link_metadata",
+            headers=auth | _path_root(root),
+            json={"url": link},
+        )
+        if meta.get(".tag") != "folder" or not meta.get("path_lower"):
+            raise RelayError(
+                400, "Il link non è una cartella del Dropbox di chi ha autorizzato: usa il percorso"
+            )
+        folder = meta["path_lower"]
+    folder = "/" + folder.strip("/")
+    if len(folder) > 100 or ".." in folder.split("/"):
+        raise RelayError(400, "Cartella Dropbox non valida (al massimo 100 caratteri)")
+    value = {"secret": app_secret, "refresh": tokens["refresh_token"], "root": root}
+    return json.dumps(value), folder
+
+
+async def dropbox_headers(http: httpx.AsyncClient, key: ApiKey, value: str) -> dict[str, str]:
+    """Token di Dropbox dal refresh token, riusato finché non scade."""
+    try:
+        stored = json.loads(value)
+    except ValueError as exc:
+        raise RelayError(500, f"La chiave «{key.name}» non è stata collegata a Dropbox") from exc
+    version = key.updated_at.isoformat()
+    cached = _dropbox_tokens.get(str(key.id))
+    if not (cached and cached[0] == version and cached[2] > time.time() + 300):
+        body = await _dropbox(
+            http,
+            f"{DROPBOX_API}/oauth2/token",
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": stored["refresh"],
+                "client_id": key.client_id or "",
+                "client_secret": stored["secret"],
+            },
+        )
+        cached = (version, body["access_token"], time.time() + int(body.get("expires_in", 14400)))
+        _dropbox_tokens[str(key.id)] = cached
+    return {"authorization": f"Bearer {cached[1]}"} | _path_root(stored.get("root"))
+
+
+def dropbox_arg(key: ApiKey, raw: str | None) -> str:
+    """L'app nomina solo il file: Argo lo mette nella cartella della chiave, mai altrove."""
+    try:
+        arg = json.loads(raw or "")
+        name = str(arg.get("path", "")).lstrip("/")
+    except (ValueError, AttributeError) as exc:
+        raise RelayError(400, "Per Dropbox: Dropbox-API-Arg con path = nome del file") from exc
+    if not name or "/" in name or "\\" in name or name in (".", ".."):
+        raise RelayError(403, "Per Dropbox si indica solo il nome del file, senza cartelle")
+    arg["path"] = f"{key.tenant_id}/{name}"
+    return json.dumps(arg)

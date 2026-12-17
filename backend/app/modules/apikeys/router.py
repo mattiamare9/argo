@@ -34,7 +34,13 @@ async def create_key(
     db: AsyncSession = Depends(get_db),
 ) -> ApiKeyOut:
     try:
-        return await service.create(db, request.app.state.settings, data, actor=user.username)
+        return await service.create(
+            db,
+            request.app.state.settings,
+            data,
+            actor=user.username,
+            http=request.app.state.http,
+        )
     except service.KeyConflict as exc:
         raise _http(exc) from exc
 

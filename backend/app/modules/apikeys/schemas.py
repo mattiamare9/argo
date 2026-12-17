@@ -17,6 +17,7 @@ Provider = Literal[
     "odoo",
     "eplan",
     "brevo",
+    "dropbox",
 ]
 
 
@@ -29,8 +30,11 @@ class ApiKeyIn(BaseModel):
     used_by: list[str] = Field(default_factory=list)
     provider: Provider | None = None
     client_id: str | None = Field(default=None, max_length=200)
-    tenant_id: str | None = Field(default=None, max_length=100)
+    tenant_id: str | None = Field(default=None, max_length=500)  # Dropbox: il link della cartella
     mailbox: str | None = Field(default=None, max_length=200)
+    code: str | None = Field(
+        default=None, max_length=500
+    )  # Dropbox: codice dell'autorizzazione, non salvato
 
 
 class ApiKeyUpdate(BaseModel):
