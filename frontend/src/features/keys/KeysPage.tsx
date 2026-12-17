@@ -6,10 +6,17 @@ import {
   EyeOffIcon,
   LockKeyholeIcon,
   PencilIcon,
+  PlusIcon,
 } from "lucide-react"
 import { useState, type FormEvent } from "react"
 
 import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
 import {
   Field,
   FieldDescription,
@@ -128,7 +135,12 @@ export function KeysPage() {
   return (
     <div className="flex flex-col gap-8 px-4 py-8 md:px-12 md:py-14">
       <div className="flex flex-col gap-2">
-        <h1 className="text-4xl font-bold tracking-[-0.03em]">Chiavi</h1>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-4xl font-bold tracking-[-0.03em]">Chiavi</h1>
+          <NewKeyDialog
+            apps={(apps.data ?? []).filter((a) => a.connector === "sso")}
+          />
+        </div>
         <div className="flex items-center gap-1 text-muted-foreground">
           <p>Le chiavi delle API usate dalle app interne.</p>
           <Popover>
@@ -186,7 +198,7 @@ export function KeysPage() {
         </p>
       ) : keys.data.length === 0 ? (
         <p className="text-muted-foreground">
-          Nessuna chiave salvata: aggiungi la prima qui sotto.
+          Nessuna chiave salvata: aggiungi la prima con «Aggiungi una chiave».
         </p>
       ) : (
         // prima le chiavi usate dalle app, sotto quelle solo da conservare
@@ -218,10 +230,6 @@ export function KeysPage() {
             )
         )
       )}
-
-      <NewKeyForm
-        apps={(apps.data ?? []).filter((a) => a.connector === "sso")}
-      />
     </div>
   )
 }
@@ -468,8 +476,9 @@ async function fillFromPem(input: HTMLInputElement) {
   if (!name.value) name.value = "Enable Banking " + (bank || id || "")
 }
 
-function NewKeyForm({ apps }: { apps: App[] }) {
+function NewKeyDialog({ apps }: { apps: App[] }) {
   const client = useQueryClient()
+  const [open, setOpen] = useState(false)
   const [provider, setProvider] = useState<Provider | "">("")
   const create = useMutation({
     mutationFn: (body: unknown) => apiPost("/api/keys", body),
@@ -491,271 +500,278 @@ function NewKeyForm({ apps }: { apps: App[] }) {
         mailbox: String(form.get("mailbox") ?? "").trim() || null,
       },
       {
-        onSuccess: () => {
-          ;(event.target as HTMLFormElement).reset()
-          setProvider("")
-        },
+        onSuccess: () => changeOpen(false),
       }
     )
   }
 
+  function changeOpen(next: boolean) {
+    setOpen(next)
+    if (!next) {
+      setProvider("")
+      create.reset()
+    }
+  }
+
   return (
-    <section
-      aria-labelledby="nuova-chiave"
-      className="flex max-w-xl flex-col gap-4"
-    >
-      <h2 id="nuova-chiave" className="text-base font-semibold">
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogTrigger render={<Button />}>
+        <PlusIcon aria-hidden />
         Aggiungi una chiave
-      </h2>
-      <form onSubmit={submit}>
-        <FieldGroup>
-          <Field>
-            <FieldLabel htmlFor="key-name">Nome</FieldLabel>
-            <Input
-              id="key-name"
-              name="name"
-              required
-              maxLength={100}
-              placeholder="Claude"
-            />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="key-provider">Servizio</FieldLabel>
-            <Select
-              items={PROVIDER_ITEMS}
-              value={provider}
-              onValueChange={(next) =>
-                setProvider((next ?? "") as Provider | "")
-              }
-            >
-              <SelectTrigger id="key-provider" className="w-full bg-card">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                {PROVIDER_ITEMS.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldDescription>
-              Con un servizio, le app spuntate sotto lo chiamano tramite Argo
-              senza mai vedere la chiave.
-            </FieldDescription>
-          </Field>
-          {provider === "graph" && (
-            <>
-              <Field>
-                <FieldLabel htmlFor="key-tenant-id">ID del tenant</FieldLabel>
-                <Input
-                  id="key-tenant-id"
-                  name="tenant_id"
-                  required
-                  maxLength={100}
-                  autoComplete="off"
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="key-client-id">
-                  ID applicazione (client)
-                </FieldLabel>
-                <Input
-                  id="key-client-id"
-                  name="client_id"
-                  required
-                  maxLength={200}
-                  autoComplete="off"
-                />
-                <FieldDescription>
-                  Tutti e due nella pagina dell&apos;app registrata in Microsoft
-                  Entra ID («Panoramica»). Argo chiede da sé il token a
-                  Microsoft.
-                </FieldDescription>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="key-mailbox">Casella</FieldLabel>
-                <Input
-                  id="key-mailbox"
-                  name="mailbox"
-                  type="email"
-                  required
-                  maxLength={200}
-                  placeholder="scadenze@safetia.it"
-                />
-                <FieldDescription>
-                  Le app potranno leggere e scrivere solo da questa casella:
-                  Argo rifiuta le chiamate verso le altre.
-                </FieldDescription>
-              </Field>
-            </>
-          )}
-          {provider === "centropaghe" && (
+      </DialogTrigger>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-6 overflow-y-auto p-6 sm:max-w-xl">
+        <DialogTitle>Aggiungi una chiave</DialogTitle>
+        <form onSubmit={submit}>
+          <FieldGroup>
             <Field>
-              <FieldLabel htmlFor="key-client-id">Utente API</FieldLabel>
+              <FieldLabel htmlFor="key-name">Nome</FieldLabel>
               <Input
-                id="key-client-id"
-                name="client_id"
+                id="key-name"
+                name="name"
                 required
-                maxLength={200}
-                autoComplete="off"
+                maxLength={100}
+                placeholder="Claude"
               />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="key-provider">Servizio</FieldLabel>
+              <Select
+                items={PROVIDER_ITEMS}
+                value={provider}
+                onValueChange={(next) =>
+                  setProvider((next ?? "") as Provider | "")
+                }
+              >
+                <SelectTrigger id="key-provider" className="w-full bg-card">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent alignItemWithTrigger={false}>
+                  {PROVIDER_ITEMS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <FieldDescription>
-                L&apos;utente delle API di RilevaFullWeb. Argo fa da sé il login
-                e lascia alle app solo la lettura del cartellino.
+                Con un servizio, le app spuntate sotto lo chiamano tramite Argo
+                senza mai vedere la chiave.
               </FieldDescription>
             </Field>
-          )}
-          {(provider === "odoo" || provider === "eplan") && (
-            <>
-              <Field>
-                <FieldLabel htmlFor="key-tenant-id">
-                  {provider === "odoo"
-                    ? "Indirizzo di Odoo"
-                    : "Indirizzo del token"}
-                </FieldLabel>
-                <Input
-                  id="key-tenant-id"
-                  name="tenant_id"
-                  type="url"
-                  required
-                  maxLength={100}
-                  pattern="https://.*"
-                  placeholder="https://…"
-                  autoComplete="off"
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="key-client-id">
-                  {provider === "odoo" ? "Utente (email)" : "Client ID"}
-                </FieldLabel>
-                <Input
-                  id="key-client-id"
-                  name="client_id"
-                  required
-                  maxLength={200}
-                  autoComplete="off"
-                />
-                <FieldDescription>
-                  {provider === "odoo"
-                    ? "Le righe $ApiUrl e $Email del vecchio file chiavi. Argo fa da sé il login e lascia alle app solo le letture."
-                    : "Le righe $TokenUrlManuale e $ClientId del vecchio file chiavi. Argo chiede da sé il token e lascia alle app solo le letture (GET)."}
-                </FieldDescription>
-              </Field>
-            </>
-          )}
-          {provider === "enablebanking" && (
-            <Field>
-              <FieldLabel htmlFor="key-client-id">ID applicazione</FieldLabel>
-              <Input
-                id="key-client-id"
-                name="client_id"
-                required
-                maxLength={200}
-                autoComplete="off"
-              />
-              <FieldDescription>
-                Si trova nel portale di Enable Banking; è anche il nome del file
-                .pem. Caricando il file .pem qui sotto si compila da solo.
-              </FieldDescription>
-            </Field>
-          )}
-          <Field>
-            <FieldLabel htmlFor="key-value">
-              {provider === "enablebanking"
-                ? "Chiave privata (.pem)"
-                : provider === "graph"
-                  ? "Segreto client (il «Valore», non l'ID del segreto)"
-                  : provider === "cm"
-                    ? "Product token"
-                    : provider === "centropaghe"
-                      ? "Password API"
-                      : provider === "odoo"
-                        ? "Chiave API ($ClientSecret)"
-                        : provider === "eplan"
-                          ? "Segreto client ($ClientSecret)"
-                          : provider === "brevo"
-                            ? "Chiave API (xkeysib-…)"
-                            : "Chiave"}
-            </FieldLabel>
-            {provider === "enablebanking" ? (
+            {provider === "graph" && (
               <>
+                <Field>
+                  <FieldLabel htmlFor="key-tenant-id">ID del tenant</FieldLabel>
+                  <Input
+                    id="key-tenant-id"
+                    name="tenant_id"
+                    required
+                    maxLength={100}
+                    autoComplete="off"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="key-client-id">
+                    ID applicazione (client)
+                  </FieldLabel>
+                  <Input
+                    id="key-client-id"
+                    name="client_id"
+                    required
+                    maxLength={200}
+                    autoComplete="off"
+                  />
+                  <FieldDescription>
+                    Tutti e due nella pagina dell&apos;app registrata in
+                    Microsoft Entra ID («Panoramica»). Argo chiede da sé il
+                    token a Microsoft.
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="key-mailbox">Casella</FieldLabel>
+                  <Input
+                    id="key-mailbox"
+                    name="mailbox"
+                    type="email"
+                    required
+                    maxLength={200}
+                    placeholder="scadenze@safetia.it"
+                  />
+                  <FieldDescription>
+                    Le app potranno leggere e scrivere solo da questa casella:
+                    Argo rifiuta le chiamate verso le altre.
+                  </FieldDescription>
+                </Field>
+              </>
+            )}
+            {provider === "centropaghe" && (
+              <Field>
+                <FieldLabel htmlFor="key-client-id">Utente API</FieldLabel>
                 <Input
-                  type="file"
-                  accept=".pem"
-                  aria-label="Carica il file .pem"
-                  onChange={(e) => void fillFromPem(e.currentTarget)}
+                  id="key-client-id"
+                  name="client_id"
+                  required
+                  maxLength={200}
+                  autoComplete="off"
                 />
+                <FieldDescription>
+                  L&apos;utente delle API di RilevaFullWeb. Argo fa da sé il
+                  login e lascia alle app solo la lettura del cartellino.
+                </FieldDescription>
+              </Field>
+            )}
+            {(provider === "odoo" || provider === "eplan") && (
+              <>
+                <Field>
+                  <FieldLabel htmlFor="key-tenant-id">
+                    {provider === "odoo"
+                      ? "Indirizzo di Odoo"
+                      : "Indirizzo del token"}
+                  </FieldLabel>
+                  <Input
+                    id="key-tenant-id"
+                    name="tenant_id"
+                    type="url"
+                    required
+                    maxLength={100}
+                    pattern="https://.*"
+                    placeholder="https://…"
+                    autoComplete="off"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="key-client-id">
+                    {provider === "odoo" ? "Utente (email)" : "Client ID"}
+                  </FieldLabel>
+                  <Input
+                    id="key-client-id"
+                    name="client_id"
+                    required
+                    maxLength={200}
+                    autoComplete="off"
+                  />
+                  <FieldDescription>
+                    {provider === "odoo"
+                      ? "Le righe $ApiUrl e $Email del vecchio file chiavi. Argo fa da sé il login e lascia alle app solo le letture."
+                      : "Le righe $TokenUrlManuale e $ClientId del vecchio file chiavi. Argo chiede da sé il token e lascia alle app solo le letture (GET)."}
+                  </FieldDescription>
+                </Field>
+              </>
+            )}
+            {provider === "enablebanking" && (
+              <Field>
+                <FieldLabel htmlFor="key-client-id">ID applicazione</FieldLabel>
+                <Input
+                  id="key-client-id"
+                  name="client_id"
+                  required
+                  maxLength={200}
+                  autoComplete="off"
+                />
+                <FieldDescription>
+                  Si trova nel portale di Enable Banking; è anche il nome del
+                  file .pem. Caricando il file .pem qui sotto si compila da
+                  solo.
+                </FieldDescription>
+              </Field>
+            )}
+            <Field>
+              <FieldLabel htmlFor="key-value">
+                {provider === "enablebanking"
+                  ? "Chiave privata (.pem)"
+                  : provider === "graph"
+                    ? "Segreto client (il «Valore», non l'ID del segreto)"
+                    : provider === "cm"
+                      ? "Product token"
+                      : provider === "centropaghe"
+                        ? "Password API"
+                        : provider === "odoo"
+                          ? "Chiave API ($ClientSecret)"
+                          : provider === "eplan"
+                            ? "Segreto client ($ClientSecret)"
+                            : provider === "brevo"
+                              ? "Chiave API (xkeysib-…)"
+                              : "Chiave"}
+              </FieldLabel>
+              {provider === "enablebanking" ? (
+                <>
+                  <Input
+                    type="file"
+                    accept=".pem"
+                    aria-label="Carica il file .pem"
+                    onChange={(e) => void fillFromPem(e.currentTarget)}
+                  />
+                  <textarea
+                    id="key-value"
+                    name="value"
+                    required
+                    spellCheck={false}
+                    placeholder="-----BEGIN PRIVATE KEY-----"
+                    className={TEXTAREA}
+                  />
+                </>
+              ) : !provider ? (
                 <textarea
                   id="key-value"
                   name="value"
                   required
                   spellCheck={false}
-                  placeholder="-----BEGIN PRIVATE KEY-----"
+                  placeholder="Incolla chiavi, ID, note: anche su più righe"
                   className={TEXTAREA}
                 />
-              </>
-            ) : !provider ? (
-              <textarea
-                id="key-value"
-                name="value"
-                required
-                spellCheck={false}
-                placeholder="Incolla chiavi, ID, note: anche su più righe"
-                className={TEXTAREA}
-              />
-            ) : (
-              <Input
-                id="key-value"
-                name="value"
-                type="password"
-                autoComplete="off"
-                required
-              />
+              ) : (
+                <Input
+                  id="key-value"
+                  name="value"
+                  type="password"
+                  autoComplete="off"
+                  required
+                />
+              )}
+              <FieldDescription>
+                Salvata cifrata. Si rivede con «Mostra».
+              </FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="key-description">
+                A cosa serve (facoltativo)
+              </FieldLabel>
+              <Input id="key-description" name="description" maxLength={1000} />
+            </Field>
+            {apps.length > 0 && (
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 text-sm font-medium">Usata da</legend>
+                <div className="flex flex-wrap gap-x-5 gap-y-2">
+                  {apps.map((app) => (
+                    <label
+                      key={app.slug}
+                      className="flex items-center gap-2 text-sm"
+                    >
+                      <input
+                        type="checkbox"
+                        name="used_by"
+                        value={app.slug}
+                        className="size-4 accent-primary"
+                      />
+                      {app.name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             )}
-            <FieldDescription>
-              Salvata cifrata. Si rivede con «Mostra».
-            </FieldDescription>
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="key-description">
-              A cosa serve (facoltativo)
-            </FieldLabel>
-            <Input id="key-description" name="description" maxLength={1000} />
-          </Field>
-          {apps.length > 0 && (
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-medium">Usata da</legend>
-              <div className="flex flex-wrap gap-x-5 gap-y-2">
-                {apps.map((app) => (
-                  <label
-                    key={app.slug}
-                    className="flex items-center gap-2 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      name="used_by"
-                      value={app.slug}
-                      className="size-4 accent-primary"
-                    />
-                    {app.name}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          {create.error && (
-            <p role="alert" className="text-sm text-destructive">
-              {create.error.message}
-            </p>
-          )}
-          <div>
-            <Button type="submit" disabled={create.isPending}>
-              Aggiungi
-            </Button>
-          </div>
-        </FieldGroup>
-      </form>
-    </section>
+            {create.error && (
+              <p role="alert" className="text-sm text-destructive">
+                {create.error.message}
+              </p>
+            )}
+            <div>
+              <Button type="submit" disabled={create.isPending}>
+                Aggiungi
+              </Button>
+            </div>
+          </FieldGroup>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
