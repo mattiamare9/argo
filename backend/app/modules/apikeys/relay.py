@@ -38,6 +38,7 @@ UPSTREAMS = {
     "centropaghe": "https://apicart-rilevaweb5.centropaghe.it",  # RilevaFullWeb (presenze)
     "odoo": "",  # indirizzo nella chiave (tenant_id), vedi odoo_body
     "eplan": "https://safetia.eplanweb.it/api",  # Eduplanweb
+    "brevo": "https://api.brevo.com",
 }
 ODOO_DB = "safetia"  # shortcut: database fisso come nello script Reminder; nella chiave se cambia
 # Odoo: le app leggono soltanto (execute_kw con questi metodi), mai scritture.
@@ -55,8 +56,8 @@ TIMEOUT = httpx.Timeout(600, connect=10)  # risposte lunghe di Claude, trascrizi
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 # Mai verso il servizio esterno: credenziali e cookie di chi chiama, intestazioni dei proxy.
 DROP_REQUEST = {
-    "host", "authorization", "x-api-key", "x-cm-producttoken", "x-goog-api-key", "cookie",
-    "content-length", "x-argo-chiave",
+    "host", "authorization", "x-api-key", "x-cm-producttoken", "x-goog-api-key", "api-key",
+    "cookie", "content-length", "x-argo-chiave",
     "connection",
     "keep-alive", "te", "upgrade", "transfer-encoding", "via", "forwarded", "x-real-ip",
 }  # fmt: skip
@@ -160,6 +161,8 @@ async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) 
         return {"authorization": f"Bearer {value}"}
     if key.provider == "cm":
         return {"x-cm-producttoken": value}
+    if key.provider == "brevo":
+        return {"api-key": value}
     if key.provider in ("google", "gemini"):
         return {"x-goog-api-key": value}
     if key.provider == "graph":

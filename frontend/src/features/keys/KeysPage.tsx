@@ -61,6 +61,7 @@ type Provider =
   | "centropaghe"
   | "odoo"
   | "eplan"
+  | "brevo"
 const PROVIDERS: Record<Provider, string> = {
   claude: "Claude (Anthropic)",
   openai: "OpenAI (Whisper, GPT)",
@@ -72,6 +73,7 @@ const PROVIDERS: Record<Provider, string> = {
   centropaghe: "Centro Paghe (RilevaFullWeb, presenze)",
   odoo: "Odoo (solo lettura)",
   eplan: "Eduplanweb (solo lettura)",
+  brevo: "Brevo (email marketing e transazionali)",
 }
 const PROVIDER_ITEMS = [
   { value: "", label: "Nessuno: solo da conservare" },
@@ -672,7 +674,9 @@ function NewKeyForm({ apps }: { apps: App[] }) {
                         ? "Chiave API ($ClientSecret)"
                         : provider === "eplan"
                           ? "Segreto client ($ClientSecret)"
-                          : "Chiave"}
+                          : provider === "brevo"
+                            ? "Chiave API (xkeysib-…)"
+                            : "Chiave"}
             </FieldLabel>
             {provider === "enablebanking" ? (
               <>

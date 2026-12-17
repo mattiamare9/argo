@@ -345,6 +345,21 @@ async def test_gemini_key_goes_in_its_header(api, login_as, upstreams) -> None:
     assert sent.headers["x-goog-api-key"] == "AIza-gem"
 
 
+async def test_brevo_key_goes_in_its_header(api, login_as, upstreams) -> None:
+    await login_as(api, "iam-admin")
+    brevo = {"name": "Brevo", "provider": "brevo", "value": "xkeysib-1", "used_by": ["sopralluogo"]}
+    assert (await api.post("/api/keys", json=brevo, headers=CSRF)).status_code == 201
+    api.cookies.clear()
+    ok = await api.get(
+        "/api/relay/sopralluogo/brevo/v3/account",
+        headers={"Authorization": "Bearer mario", "Api-Key": "finta"},
+    )
+    assert ok.status_code == 200
+    (sent,) = upstreams.seen
+    assert str(sent.url) == "https://api.brevo.com/v3/account"
+    assert sent.headers.get_list("api-key") == ["xkeysib-1"]  # quella del chiamante non passa
+
+
 async def test_android_app_origin_may_call_the_relay_without_cookies(api) -> None:
     """Le app Capacitor (origine https://localhost) passano il preflight; nessun cookie ammesso."""
     pre = await api.options(

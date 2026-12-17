@@ -16,6 +16,7 @@ Provider = Literal[
     "centropaghe",
     "odoo",
     "eplan",
+    "brevo",
 ]
 
 
