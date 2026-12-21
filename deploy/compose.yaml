@@ -23,7 +23,7 @@ services:
   # Identity provider. Sviluppo: start-dev su HTTP, realm importato da deploy/keycloak/.
   # In sviluppo usa l'istanza postgres condivisa (ADR-018); in produzione avrà keycloak-db.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.3
     profiles: [idp]
     command: ["start-dev", "--import-realm"]
     environment:
