@@ -31,8 +31,8 @@
     :root[data-theme=dark] .logo.on-dark { display: block; }
     :root[data-theme=light] { color-scheme: light; }
     * { box-sizing: border-box; }
-    /* Barra di scorrimento sottile e con il posto sempre riservato: quando compare la pagina non si sposta. */
-    html { scrollbar-gutter: stable; }
+    /* Barra di scorrimento sottile, sempre presente (senza cursore se non serve): la pagina non si sposta. La corsia la colora lo script «corsia». */
+    html { overflow-y: scroll; }
     ::-webkit-scrollbar { width: 8px; height: 8px; }
     ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgb(128 128 132 / .5) padding-box; border: 2px solid transparent; border-radius: 8px; }
@@ -215,5 +215,27 @@
         ? location.reload()
         : note('Non riesco a leggere le tue app in questo momento. Riprova tra poco.'));
   </script>
+<script>
+// corsia: la corsia della barra di scorrimento continua i colori della testata (e il velo delle finestre aperte):
+// senza, a destra resta una striscia vuota. Chrome non ridisegna la barra se cambia una variabile CSS: si riscrive la regola.
+(() => {
+  const st = document.head.appendChild(document.createElement("style"));
+  const f = () => {
+    const strati = [], d = document.querySelector("dialog:modal");
+    for (const t of document.querySelectorAll("header")) {
+      const c = getComputedStyle(t), { top: a, bottom: h } = t.getBoundingClientRect(), b = h - parseFloat(c.borderBottomWidth);
+      strati.unshift(`linear-gradient(transparent ${a}px,${c.backgroundColor} ${a}px ${b}px,${c.borderBottomColor} ${b}px ${h}px,transparent ${h}px)`);
+    }
+    if (d) { const v = getComputedStyle(d, "::backdrop").backgroundColor; strati.unshift(`linear-gradient(${v},${v})`); }
+    const r = `body::-webkit-scrollbar-track{background:${strati.join() || "transparent"}}`;
+    if (st.textContent !== r) st.textContent = r;
+  };
+  f();
+  addEventListener("scroll", f, { passive: true });
+  const m = new ResizeObserver(f); m.observe(document.body); document.querySelectorAll("header").forEach((t) => m.observe(t));
+  new MutationObserver(f).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["data-theme", "class", "open"] });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", f);
+})();
+</script>
 </body>
 </html>
