@@ -47,8 +47,10 @@ def _http_error(exc: Exception) -> HTTPException:
 
 
 @router.get("", dependencies=[Depends(DASHBOARD)])
-async def list_applications(db: AsyncSession = Depends(get_db)) -> list[ApplicationOut]:
-    return await service.list_applications(db)
+async def list_applications(
+    request: Request, db: AsyncSession = Depends(get_db)
+) -> list[ApplicationOut]:
+    return await service.list_applications(db, request.app.state.settings)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])

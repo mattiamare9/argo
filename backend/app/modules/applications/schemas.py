@@ -40,6 +40,7 @@ class ApplicationOut(BaseModel):
     name: str
     connector: ConnectorKind
     config: dict[str, Any]
+    domain: str | None  # nome completo dell'app interna, anche se non ancora pubblicata
     has_secret: bool
     enabled: bool
     roles: list[str]

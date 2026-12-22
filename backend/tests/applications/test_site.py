@@ -238,6 +238,21 @@ async def test_not_configured(api, login_as) -> None:
     assert (await api.get(f"/api/applications/{app_id}/site")).json()["configured"] is False
 
 
+async def test_domain_shown_before_and_after_url(api, login_as, apps_dir) -> None:
+    app_id = await internal_app(api, login_as)
+    manual = {"slug": "fatture", "name": "Fatture", "connector": "manual"}
+    await api.post("/api/applications", json=manual, headers=CSRF)
+    apps = {a["slug"]: a for a in (await api.get("/api/applications")).json()}
+    assert apps["appunti"]["domain"] == "appunti.safetia.it"
+    assert apps["fatture"]["domain"] is None
+    patched = await api.patch(
+        f"/api/applications/{app_id}",
+        json={"config": {"url": "https://note.safetia.it/x"}},
+        headers=CSRF,
+    )
+    assert patched.json()["domain"] == "note.safetia.it"
+
+
 async def test_tls_ok_only_for_known_internal_apps(api, login_as, apps_dir) -> None:
     await internal_app(api, login_as)
     ok = "/api/portal/tls-ok"

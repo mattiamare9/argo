@@ -60,7 +60,7 @@ async def import_access(db, settings, data: dict[str, Any]) -> list[str]:
     Le app già presenti cambiano solo i ruoli; le persone non trovate sono solo segnalate.
     """
     report = []
-    existing = {a.slug: a for a in await list_applications(db)}
+    existing = {a.slug: a for a in await list_applications(db, settings)}
     for app in data.get("apps", []):
         if app["slug"] in existing:
             await update_application(

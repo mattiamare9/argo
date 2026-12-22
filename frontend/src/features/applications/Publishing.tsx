@@ -33,6 +33,7 @@ export type InternalApp = {
   name: string
   enabled: boolean
   config: { url?: string; apk_url?: string }
+  domain: string | null
 }
 
 const CONFIRM_URL = "/api/auth/login?next=/applicazioni&confirm=1"
@@ -135,6 +136,25 @@ export function Publishing({ apps }: { apps: InternalApp[] }) {
   )
 }
 
+/** Dominio di terzo livello dell'app, sotto il nome nelle due liste. */
+export function Domain({
+  app,
+}: {
+  app: Pick<InternalApp, "domain" | "config">
+}) {
+  if (!app.domain) return null
+  return (
+    <a
+      href={app.config.url ?? `https://${app.domain}`}
+      target="_blank"
+      rel="noreferrer"
+      className="block w-fit text-xs font-normal text-muted-foreground hover:underline"
+    >
+      {app.domain}
+    </a>
+  )
+}
+
 function SiteRow({ app, confirmed }: { app: InternalApp; confirmed: boolean }) {
   const url = `/api/applications/${app.id}/site`
   const client = useQueryClient()
@@ -192,6 +212,7 @@ function SiteRow({ app, confirmed }: { app: InternalApp; confirmed: boolean }) {
             </span>
           )}
         </span>
+        <Domain app={app} />
         <span className="text-sm text-muted-foreground">
           {site.isPending
             ? "…"

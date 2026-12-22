@@ -25,7 +25,7 @@ import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useMe } from "@/features/auth/api"
-import { Publishing } from "@/features/applications/Publishing"
+import { Domain, Publishing } from "@/features/applications/Publishing"
 import { useRoles, type Role } from "@/features/employees/roles"
 import { apiGet, apiPost, ApiError } from "@/lib/api"
 
@@ -43,6 +43,7 @@ type Application = {
     apk_url?: string
     servizio?: string // servizio sulla VPS sempre acceso, riparte da solo
   }
+  domain: string | null
   has_secret: boolean
   enabled: boolean
   roles: string[]
@@ -227,6 +228,7 @@ function RoleMatrix({
                         · sospesa
                       </span>
                     )}
+                    <Domain app={app} />
                   </th>
                   <td className="px-2 py-2 text-center">
                     <Online app={app} />

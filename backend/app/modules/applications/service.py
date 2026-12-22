@@ -4,6 +4,7 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -54,13 +55,22 @@ def validate_config(connector: str, config: dict[str, Any]) -> None:
         raise InvalidApplication("Per SCIM serve base_url, un indirizzo http(s)")
 
 
-def to_out(app: Application) -> ApplicationOut:
+def _domain(settings: Settings, app: Application) -> str | None:
+    if app.connector != "sso":
+        return None
+    if url := app.config.get("url"):
+        return urlsplit(url).hostname
+    return f"{app.slug}.{settings.apps_parent_domain}" if settings.apps_parent_domain else None
+
+
+def to_out(settings: Settings, app: Application) -> ApplicationOut:
     return ApplicationOut(
         id=app.id,
         slug=app.slug,
         name=app.name,
         connector=app.connector,
         config=app.config,
+        domain=_domain(settings, app),
         has_secret=app.secret_ciphertext is not None,
         enabled=app.enabled,
         roles=app.roles,
@@ -114,8 +124,8 @@ async def _audit(
     )
 
 
-async def list_applications(db: AsyncSession) -> list[ApplicationOut]:
-    return [to_out(a) for a in await repository.list_all(db)]
+async def list_applications(db: AsyncSession, settings: Settings) -> list[ApplicationOut]:
+    return [to_out(settings, a) for a in await repository.list_all(db)]
 
 
 async def get_application(db: AsyncSession, application_id: uuid.UUID) -> Application | None:
@@ -164,7 +174,7 @@ async def create(
         },
     )
     await db.commit()
-    return to_out(app)
+    return to_out(settings, app)
 
 
 async def update(
@@ -202,7 +212,7 @@ async def update(
         details["secret"] = "set" if data.secret else "cleared"
     await _audit(db, actor, "application.update", app, details)
     await db.commit()
-    return to_out(app)
+    return to_out(settings, app)
 
 
 async def delete(db: AsyncSession, application_id: uuid.UUID, *, actor: str) -> None:
