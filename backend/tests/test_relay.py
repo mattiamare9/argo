@@ -448,6 +448,23 @@ class OdooEplan:
         if request.url.path == "/connect/token":
             self.logins += 1
             return httpx.Response(200, json={"access_token": "EP-TOKEN", "expires_in": 3600})
+        if request.url.path == "/web/session/authenticate":
+            self.logins += 1
+            ok = json.loads(request.content)["params"]["password"] == "pw-web"
+            return httpx.Response(
+                200, json={"result": {"uid": 7} if ok else None},
+                headers={"set-cookie": f"session_id=S{self.logins}; Path=/"} if ok else {},
+            )  # fmt: skip
+        if request.url.path.startswith("/report/pdf/"):
+            self.seen.append(request)
+            if request.headers.get("cookie") != f"session_id=S{self.logins}" or self.revoked:
+                self.revoked = max(0, self.revoked - 1)
+                return httpx.Response(
+                    303, headers={"location": "/web/login"}, stream=httpx.ByteStream(b"")
+                )
+            return httpx.Response(
+                200, headers={"content-type": "application/pdf"}, stream=httpx.ByteStream(b"%PDF-1")
+            )
         body = json.loads(request.content or b"{}")
         if body.get("params", {}).get("service") == "common":
             self.logins += 1
@@ -508,6 +525,49 @@ async def test_odoo_adds_credentials_in_the_body_and_only_reads(api, login_as) -
     assert (await api.post(url, json=call("search_read"), headers=mario)).status_code == 200
     fake.drops = 2  # chiusa anche la seconda volta: 502
     assert (await api.post(url, json=call("search_read"), headers=mario)).status_code == 502
+
+
+async def test_odooweb_logs_in_and_only_prints_pdf(api, login_as) -> None:
+    from app.modules.apikeys import relay
+
+    relay._odoo_sessions.clear()
+    fake = OdooEplan()
+    state = api._transport.app.state
+    state.settings = Settings(database_url="x", secrets_key=Fernet.generate_key().decode())
+    state.http = httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    await login_as(api, "iam-admin")
+    key = {
+        "name": "Odoo web", "provider": "odooweb", "value": "pw-web", "used_by": ["sopralluogo"],
+        "client_id": "a@x.it", "tenant_id": "https://safetia.odoo.com",
+    }  # fmt: skip
+    assert (await api.post("/api/keys", json=key, headers=CSRF)).status_code == 201
+
+    api.cookies.clear()
+    mario = {"Authorization": "Bearer mario"}
+    url = "/api/relay/sopralluogo/odooweb/report/pdf/ct_invoice_notice.nehos_template/42"
+    for _ in range(2):
+        ok = await api.get(url, headers=mario)
+        assert ok.status_code == 200 and ok.content == b"%PDF-1"
+    assert fake.logins == 1  # sessione riusata
+    assert (
+        str(fake.seen[-1].url)
+        == "https://safetia.odoo.com/report/pdf/ct_invoice_notice.nehos_template/42"
+    )
+    fake.revoked = 1  # sessione scaduta: nuovo login e si riprova una volta
+    assert (await api.get(url, headers=mario)).status_code == 200 and fake.logins == 2
+    n = len(fake.seen)
+    for path in (
+        "web/session/authenticate",
+        "web#id=1",
+        "report/pdf/x/1",
+        "report/html/a.b/1",
+        "jsonrpc",
+    ):
+        assert (
+            await api.get(f"/api/relay/sopralluogo/odooweb/{path}", headers=mario)
+        ).status_code == 403
+    assert (await api.post(url, json={}, headers=mario)).status_code == 403
+    assert len(fake.seen) == n
 
 
 async def test_eplan_gets_a_token_and_only_allows_get(api, login_as) -> None:

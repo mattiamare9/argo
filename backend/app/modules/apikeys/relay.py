@@ -37,6 +37,7 @@ UPSTREAMS = {
     "gemini": "https://generativelanguage.googleapis.com",
     "centropaghe": "https://apicart-rilevaweb5.centropaghe.it",  # RilevaFullWeb (presenze)
     "odoo": "",  # indirizzo nella chiave (tenant_id), vedi odoo_body
+    "odooweb": "",  # stessa Odoo col login web: solo la stampa dei PDF (ODOO_PDF)
     "eplan": "https://safetia.eplanweb.it/api",  # Eduplanweb
     "brevo": "https://api.brevo.com",
     "dropbox": "https://content.dropboxapi.com",  # solo 2/files/upload nella cartella della chiave
@@ -51,6 +52,9 @@ _graph_tokens: dict[str, tuple[str, str, float]] = {}
 _cp_tokens: dict[str, tuple[str, str, float]] = {}
 _eplan_tokens: dict[str, tuple[str, str, float]] = {}
 _odoo_uids: dict[str, tuple[str, int]] = {}
+_odoo_sessions: dict[str, tuple[str, str]] = {}
+# Odoo col login web: solo il PDF di un documento (report/pdf/<nome del report>/<id>).
+ODOO_PDF = re.compile(r"^report/pdf/[a-z0-9_]+(\.[a-z0-9_]+)+/\d+$")
 _dropbox_tokens: dict[str, tuple[str, str, float]] = {}
 # Centro Paghe: solo letture del cartellino (Get…, ControlloPresente), mai scritture.
 CP_READ = re.compile(r"^API/CartellinoDati/CartellinoDati/(Get[A-Za-z]+|ControlloPresente)$")
@@ -176,6 +180,8 @@ async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) 
         return {"authorization": f"Bearer {await eplan_token(http, key, value)}"}
     if key.provider == "odoo":
         return {}  # la chiave va nel corpo: odoo_body
+    if key.provider == "odooweb":
+        return {"cookie": f"session_id={await odoo_session(http, key, value)}"}
     if key.provider == "dropbox":
         return await dropbox_headers(http, key, value)
     try:
@@ -230,7 +236,11 @@ async def send(
         k: v for k, v in headers.items()
         if k not in DROP_REQUEST and not k.startswith(("x-forwarded-", "x-auth-request-"))
     }  # fmt: skip
-    base = (key.tenant_id or "").rstrip("/") if key.provider == "odoo" else UPSTREAMS[key.provider]
+    base = (
+        (key.tenant_id or "").rstrip("/")
+        if key.provider in ("odoo", "odooweb")
+        else UPSTREAMS[key.provider]
+    )
     if key.provider == "odoo":
         body = await odoo_body(http, settings, key, body)
     if key.provider == "dropbox":
@@ -253,6 +263,15 @@ async def send(
             # Eduplanweb a volte invalida il token prima della scadenza: nuovo token, una volta
             await response.aclose()
             _eplan_tokens.pop(str(key.id), None)
+            auth = await credentials(http, settings, key)
+            request = http.build_request(
+                method, url, headers=forward | auth, content=body, timeout=TIMEOUT
+            )
+            response = await http.send(request, stream=True)
+        if key.provider == "odooweb" and not _is_pdf(response):
+            # sessione web scaduta (Odoo rimanda al login): nuovo login, una volta
+            await response.aclose()
+            _odoo_sessions.pop(str(key.id), None)
             auth = await credentials(http, settings, key)
             request = http.build_request(
                 method, url, headers=forward | auth, content=body, timeout=TIMEOUT
@@ -327,6 +346,36 @@ async def eplan_token(http: httpx.AsyncClient, key: ApiKey, secret: str) -> str:
     return token
 
 
+def _is_pdf(response: httpx.Response) -> bool:
+    return response.status_code == 200 and response.headers.get("content-type", "").startswith(
+        "application/pdf"
+    )
+
+
+async def odoo_session(http: httpx.AsyncClient, key: ApiKey, password: str) -> str:
+    """Sessione web di Odoo (login con utente e password della chiave), riusata finché vale."""
+    version = key.updated_at.isoformat()
+    cached = _odoo_sessions.get(str(key.id))
+    if cached and cached[0] == version:
+        return cached[1]
+    try:
+        response = await http.post(
+            (key.tenant_id or "").rstrip("/") + "/web/session/authenticate",
+            json={"jsonrpc": "2.0", "method": "call", "params": {
+                "db": ODOO_DB, "login": key.client_id or "", "password": password}},
+            timeout=httpx.Timeout(30),
+        )  # fmt: skip
+        body = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise RelayError(502, "Odoo (login web) non raggiungibile") from exc
+    session = response.cookies.get("session_id")
+    if not session or not (isinstance(body, dict) and (body.get("result") or {}).get("uid")):
+        logger.warning("login web Odoo rifiutato per la chiave %s", key.name)
+        raise RelayError(502, f"Odoo ha rifiutato utente o password della chiave «{key.name}»")
+    _odoo_sessions[str(key.id)] = (version, session)
+    return session
+
+
 async def _odoo_rpc(http: httpx.AsyncClient, key: ApiKey, params: dict) -> object:
     url = (key.tenant_id or "").rstrip("/") + "/jsonrpc"
     try:
@@ -390,6 +439,10 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "") -> N
     if key.provider == "odoo":
         if method != "POST" or path != "jsonrpc":
             raise RelayError(403, "Per Odoo si usa solo POST jsonrpc")
+        return
+    if key.provider == "odooweb":
+        if method != "GET" or not ODOO_PDF.match(path):
+            raise RelayError(403, "Con il login web di Odoo le app possono solo stampare un PDF")
         return
     if key.provider == "eplan":
         if method != "GET":

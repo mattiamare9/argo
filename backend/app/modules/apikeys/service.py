@@ -78,10 +78,12 @@ def _check_provider(
         raise KeyConflict("Per Microsoft Graph serve la casella a cui limitare le app")
     if provider == "centropaghe" and not client_id:
         raise KeyConflict("Per il Centro Paghe serve l'utente API")
-    if provider in ("odoo", "eplan") and not (client_id and HTTPS_URL.match(tenant_id or "")):
+    if provider in ("odoo", "odooweb", "eplan") and not (
+        client_id and HTTPS_URL.match(tenant_id or "")
+    ):
         raise KeyConflict(
             "Per Odoo servono l'utente (email) e l'indirizzo https"
-            if provider == "odoo"
+            if provider != "eplan"
             else "Per Eduplanweb servono il client ID e l'indirizzo https del token"
         )
     if provider != "enablebanking":

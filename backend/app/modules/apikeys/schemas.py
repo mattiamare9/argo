@@ -15,6 +15,7 @@ Provider = Literal[
     "gemini",
     "centropaghe",
     "odoo",
+    "odooweb",
     "eplan",
     "brevo",
     "dropbox",

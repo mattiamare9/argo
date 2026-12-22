@@ -67,6 +67,7 @@ type Provider =
   | "gemini"
   | "centropaghe"
   | "odoo"
+  | "odooweb"
   | "eplan"
   | "brevo"
   | "dropbox"
@@ -80,6 +81,7 @@ const PROVIDERS: Record<Provider, string> = {
   gemini: "Google Gemini (AI Studio)",
   centropaghe: "Centro Paghe (RilevaFullWeb, presenze)",
   odoo: "Odoo (solo lettura)",
+  odooweb: "Odoo: stampa dei PDF (login web)",
   eplan: "Eduplanweb (solo lettura)",
   brevo: "Brevo (email marketing e transazionali)",
   dropbox: "Dropbox (caricare file in una cartella)",
@@ -625,11 +627,13 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
                 </FieldDescription>
               </Field>
             )}
-            {(provider === "odoo" || provider === "eplan") && (
+            {(provider === "odoo" ||
+              provider === "odooweb" ||
+              provider === "eplan") && (
               <>
                 <Field>
                   <FieldLabel htmlFor="key-tenant-id">
-                    {provider === "odoo"
+                    {provider !== "eplan"
                       ? "Indirizzo di Odoo"
                       : "Indirizzo del token"}
                   </FieldLabel>
@@ -646,7 +650,7 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="key-client-id">
-                    {provider === "odoo" ? "Utente (email)" : "Client ID"}
+                    {provider !== "eplan" ? "Utente (email)" : "Client ID"}
                   </FieldLabel>
                   <Input
                     id="key-client-id"
@@ -658,7 +662,9 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
                   <FieldDescription>
                     {provider === "odoo"
                       ? "Le righe $ApiUrl e $Email del vecchio file chiavi. Argo fa da sé il login e lascia alle app solo le letture."
-                      : "Le righe $TokenUrlManuale e $ClientId del vecchio file chiavi. Argo chiede da sé il token e lascia alle app solo le letture (GET)."}
+                      : provider === "odooweb"
+                        ? "L'utente con cui si entra in Odoo dal browser. Argo fa da sé il login e lascia alle app solo la stampa dei PDF dei documenti."
+                        : "Le righe $TokenUrlManuale e $ClientId del vecchio file chiavi. Argo chiede da sé il token e lascia alle app solo le letture (GET)."}
                   </FieldDescription>
                 </Field>
               </>
@@ -755,13 +761,15 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
                         ? "Password API"
                         : provider === "odoo"
                           ? "Chiave API ($ClientSecret)"
-                          : provider === "eplan"
-                            ? "Segreto client ($ClientSecret)"
-                            : provider === "brevo"
-                              ? "Chiave API (xkeysib-…)"
-                              : provider === "dropbox"
-                                ? "App secret"
-                                : "Chiave"}
+                          : provider === "odooweb"
+                            ? "Password di Odoo ($password)"
+                            : provider === "eplan"
+                              ? "Segreto client ($ClientSecret)"
+                              : provider === "brevo"
+                                ? "Chiave API (xkeysib-…)"
+                                : provider === "dropbox"
+                                  ? "App secret"
+                                  : "Chiave"}
               </FieldLabel>
               {provider === "enablebanking" ? (
                 <>
