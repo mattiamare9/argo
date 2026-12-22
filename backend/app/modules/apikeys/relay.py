@@ -238,7 +238,17 @@ async def send(
     url = f"{base}/{path}" + (f"?{query}" if query else "")
     request = http.build_request(method, url, headers=forward | auth, content=body, timeout=TIMEOUT)
     try:
-        response = await http.send(request, stream=True)
+        try:
+            response = await http.send(request, stream=True)
+        except (httpx.ConnectError, httpx.RemoteProtocolError, httpx.ReadError) as exc:
+            # connessione chiusa dall'altra parte: Odoo ed Eduplanweb qui solo leggono, si riprova
+            if key.provider not in ("odoo", "eplan"):
+                raise
+            logger.warning("ponte %s: %s, riprovo una volta", key.provider, type(exc).__name__)
+            request = http.build_request(
+                method, url, headers=forward | auth, content=body, timeout=TIMEOUT
+            )
+            response = await http.send(request, stream=True)
         if key.provider == "eplan" and response.status_code == 401:
             # Eduplanweb a volte invalida il token prima della scadenza: nuovo token, una volta
             await response.aclose()
@@ -250,6 +260,7 @@ async def send(
             response = await http.send(request, stream=True)
         return response
     except httpx.HTTPError as exc:
+        logger.warning("ponte %s non raggiungibile: %s %s", key.provider, type(exc).__name__, exc)
         raise RelayError(502, f"{key.provider} non raggiungibile") from exc
 
 

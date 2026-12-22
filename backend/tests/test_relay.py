@@ -439,6 +439,7 @@ class OdooEplan:
         self.seen: list[httpx.Request] = []
         self.logins = 0
         self.revoked = 0  # quante risposte 401 dare, come quando Eduplanweb invalida il token
+        self.drops = 0  # quante connessioni chiuse dall'altra parte prima di rispondere
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/userinfo"):
@@ -451,6 +452,9 @@ class OdooEplan:
         if body.get("params", {}).get("service") == "common":
             self.logins += 1
             return httpx.Response(200, json={"result": 7})
+        if self.drops:
+            self.drops -= 1
+            raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
         self.seen.append(request)
         if self.revoked and request.url.path.startswith("/api/"):
             self.revoked -= 1
@@ -500,6 +504,10 @@ async def test_odoo_adds_credentials_in_the_body_and_only_reads(api, login_as) -
     other = await api.post("/api/relay/sopralluogo/odoo/web/session", json={}, headers=mario)
     assert other.status_code == 403
     assert len(fake.seen) == 2
+    fake.drops = 1  # connessione chiusa da Odoo: si riprova una volta
+    assert (await api.post(url, json=call("search_read"), headers=mario)).status_code == 200
+    fake.drops = 2  # chiusa anche la seconda volta: 502
+    assert (await api.post(url, json=call("search_read"), headers=mario)).status_code == 502
 
 
 async def test_eplan_gets_a_token_and_only_allows_get(api, login_as) -> None:
