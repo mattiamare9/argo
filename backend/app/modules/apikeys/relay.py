@@ -238,7 +238,17 @@ async def send(
     url = f"{base}/{path}" + (f"?{query}" if query else "")
     request = http.build_request(method, url, headers=forward | auth, content=body, timeout=TIMEOUT)
     try:
-        return await http.send(request, stream=True)
+        response = await http.send(request, stream=True)
+        if key.provider == "eplan" and response.status_code == 401:
+            # Eduplanweb a volte invalida il token prima della scadenza: nuovo token, una volta
+            await response.aclose()
+            _eplan_tokens.pop(str(key.id), None)
+            auth = await credentials(http, settings, key)
+            request = http.build_request(
+                method, url, headers=forward | auth, content=body, timeout=TIMEOUT
+            )
+            response = await http.send(request, stream=True)
+        return response
     except httpx.HTTPError as exc:
         raise RelayError(502, f"{key.provider} non raggiungibile") from exc
 

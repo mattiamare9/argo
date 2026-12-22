@@ -438,6 +438,7 @@ class OdooEplan:
     def __init__(self) -> None:
         self.seen: list[httpx.Request] = []
         self.logins = 0
+        self.revoked = 0  # quante risposte 401 dare, come quando Eduplanweb invalida il token
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/userinfo"):
@@ -451,6 +452,9 @@ class OdooEplan:
             self.logins += 1
             return httpx.Response(200, json={"result": 7})
         self.seen.append(request)
+        if self.revoked and request.url.path.startswith("/api/"):
+            self.revoked -= 1
+            return httpx.Response(401, stream=httpx.ByteStream(b""))
         # in streaming, come un servizio vero
         return httpx.Response(200, stream=httpx.ByteStream(b'{"result": []}'))
 
@@ -528,6 +532,12 @@ async def test_eplan_gets_a_token_and_only_allows_get(api, login_as) -> None:
     assert sent.headers["authorization"] == "Bearer EP-TOKEN"
     blocked = await api.post("/api/relay/sopralluogo/eplan/Aziende", json={}, headers=mario)
     assert blocked.status_code == 403
+
+    fake.revoked = 1  # token invalidato prima della scadenza: un nuovo login e si riprova una volta
+    assert (await api.get("/api/relay/sopralluogo/eplan/Aziende", headers=mario)).status_code == 200
+    assert fake.logins == 2
+    fake.revoked = 2  # rifiutato anche col token nuovo: il 401 arriva all'app
+    assert (await api.get("/api/relay/sopralluogo/eplan/Aziende", headers=mario)).status_code == 401
 
 
 class Dropbox:
