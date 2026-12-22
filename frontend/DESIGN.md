@@ -158,7 +158,7 @@ A single lilac hue family over lilac-tinted paper, with amber and red held back 
 - **Board Well** (`muted`): the key board surface, skeletons, nav hover.
 - **Quiet Ink** (`muted-foreground`): secondary text, station details, the lead sentence under the status headline, inactive nav items, the dashed outline of an empty hook.
 - **Hairline** (`border`): the default 1px divider between bar, band and page.
-- **Rule Lilac** (`input`): a stronger rule: the divider inside the board, the broken segment of the service line, an unverifiable station's ring, scrollbar thumb, input borders.
+- **Rule Lilac** (`input`): a stronger rule: the divider inside the board, the broken segment of the service line, an unverifiable station's ring, input borders.
 
 ### Named Rules
 **The Tinted Neutral Rule.** There is no neutral gray in Argo. Every background, border and secondary text carries the line's lilac hue (around 295-303 degrees in OKLCH). A new gray is a new token in this family, never `#888` or a Tailwind `gray-*`.

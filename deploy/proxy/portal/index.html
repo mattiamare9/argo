@@ -31,6 +31,13 @@
     :root[data-theme=dark] .logo.on-dark { display: block; }
     :root[data-theme=light] { color-scheme: light; }
     * { box-sizing: border-box; }
+    /* Barra di scorrimento sottile e con il posto sempre riservato: quando compare la pagina non si sposta. */
+    html { scrollbar-gutter: stable; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgb(128 128 132 / .5) padding-box; border: 2px solid transparent; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background-color: rgb(128 128 132 / .85); }
+    @supports not selector(::-webkit-scrollbar) { * { scrollbar-width: thin; scrollbar-color: rgb(128 128 132 / .5) transparent; } }
     body { margin: 0; background: var(--bg); color: var(--fg); line-height: 1.5; animation: entra .25s ease-out; }
     /* Dissolvenza aprendo un'app (l'app entra con la stessa dissolvenza). */
     @keyframes entra { from { opacity: 0; } }
