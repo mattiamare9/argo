@@ -227,7 +227,9 @@
       strati.unshift(`linear-gradient(transparent ${a}px,${c.backgroundColor} ${a}px ${b}px,${c.borderBottomColor} ${b}px ${h}px,transparent ${h}px)`);
     }
     if (d) { const v = getComputedStyle(d, "::backdrop").backgroundColor; strati.unshift(`linear-gradient(${v},${v})`); }
-    const r = `body::-webkit-scrollbar-track{background:${strati.join() || "transparent"}}`;
+    // il cursore scorre sotto la testata: grigio sopra la barra arancione sembrava un difetto
+    const tt = document.querySelector("header"), sotto = tt ? Math.max(0, Math.round(tt.getBoundingClientRect().bottom)) : 0;
+    const r = `body::-webkit-scrollbar{background:${strati.join() || "transparent"}}body::-webkit-scrollbar-track{margin-top:${sotto}px}`;
     if (st.textContent !== r) st.textContent = r;
   };
   f();
@@ -236,6 +238,9 @@
   new MutationObserver(f).observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ["data-theme", "class", "open"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", f);
 })();
+// login: ogni 3 minuti /oauth2/userinfo, la sola richiesta che riporta al browser il cookie del login rinnovato
+// (le altre passano dal controllo di Caddy, che non lo riporta, e senza questo rinnovano su Keycloak una per una).
+setInterval(() => fetch("/oauth2/userinfo", { headers: { accept: "application/json" } }).catch(() => {}), 180000);
 </script>
 </body>
 </html>
