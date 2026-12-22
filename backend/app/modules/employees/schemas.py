@@ -60,7 +60,8 @@ class EmployeeOut(BaseModel):
     source: str
     status_changed_at: datetime
     created_at: datetime
-    access: Literal["none", "granted", "review"]
+    access: Literal["none", "granted", "review", "own"]
+    own_account: str | None
     name_review_from: str | None
     roles: list[str]
     role_state: Literal["unset", "none", "set"]

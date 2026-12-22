@@ -280,6 +280,14 @@ docker compose -f compose.prod.yaml --env-file .env.prod exec api \
   python -m app.cli make-admin --employee-id edu-<Id>
 ```
 
+**Chi ha già un account creato a mano** (l'amministratore iniziale) non va invitato: si collega.
+Riceve sempre tutte le app interne; inviti, uscite e cambi nome in EduPLANWeb non lo toccano.
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod exec api \
+  python -m app.cli link-account --employee-id edu-<Id> --account admin
+```
+
 ---
 
 ## Parte 7 – Aggiornamenti automatici da GitHub

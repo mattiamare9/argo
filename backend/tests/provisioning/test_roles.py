@@ -112,3 +112,40 @@ async def test_departure_skips_group_sync_and_board_shows_internal_apps(
     assert await provisioning.reconcile_app_groups(session) == 0  # account già chiuso
     plate = {p.employee_id: p for p in await board(session)}["E001"]
     assert [k.name for k in plate.keys] == ["Account aziendale"]
+
+
+async def test_own_account_gets_every_app_and_is_never_invited_or_closed(
+    session, handlers, identity, apps
+) -> None:
+    """L'amministratore creato a mano: tutte le app, anche nuove; la fonte non lo tocca mai."""
+    identity.users.add("admin")
+    await sync(session, ("E001", "ACTIVE"))
+    await invite(session, ["E001"], role="esterni")  # invito partito per errore, ancora in coda
+    await employees.link_own_account(session, "E001", "admin", actor="t")
+    await session.flush()
+    await drain(session, handlers)
+    assert identity.groups == {"admin": {"app-banca", "app-sopralluogo"}}
+    assert identity.calls == []  # niente account, mail o passkey
+
+    with pytest.raises(employees.AccessRefused, match="ha già un accesso"):
+        await provisioning.invite(session, ["E001"], actor="t")
+    for access, expected in (("none", 0), ("granted", 0), ("own", 1)):
+        assert (await employees.list_employees(session, access=access)).total == expected
+
+    session.add(sso("nuova"))
+    await session.flush()
+    await provisioning.reconcile_app_groups(session)
+    await drain(session, handlers)
+    everything = {"app-banca", "app-nuova", "app-sopralluogo"}
+    assert identity.groups == {"admin": everything}
+
+    # Ruolo tolto, nome cambiato e uscita nella fonte: l'account resta com'è.
+    await employees.set_roles(session, "E001", [], actor="t")
+    await sync(session, ("E001", "ACTIVE"), first="Altro")
+    await sync(session, ("E001", "INACTIVE"))
+    await provisioning.reconcile_app_groups(session)
+    await drain(session, handlers)
+    assert identity.groups == {"admin": everything}
+    assert identity.calls == []
+    (plate,) = await board(session)
+    assert {k.state for k in plate.keys} == {"hung"} and len(plate.keys) == 4

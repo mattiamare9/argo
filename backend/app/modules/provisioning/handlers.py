@@ -13,7 +13,7 @@ from app.modules import applications, audit, employees, sessions
 from app.modules.connectors import AppAccount, build_connector
 from app.modules.identity import IdentityProvider, IdentityUser, UserNotFound
 from app.modules.jobs import Handler, ManualActionRequired
-from app.modules.provisioning.service import desired_groups
+from app.modules.provisioning.service import ADMIN_ROLE, desired_groups
 
 logger = logging.getLogger(__name__)
 
@@ -34,8 +34,10 @@ def build_handlers(
         async with sessionmaker() as db:
             employee = await employees.get(db, payload["employee_id"])
             apps = await applications.list_enabled(db)
-            groups = desired_groups(employee.roles if employee else [], apps)
-        await identity.set_app_groups(payload["employee_id"], set(groups))
+        account, roles = payload["employee_id"], employee.roles if employee else []
+        if employee and employee.own_account:
+            account, roles = employee.own_account, [ADMIN_ROLE]
+        await identity.set_app_groups(account, set(desired_groups(roles, apps)))
 
     async def provision(payload: dict[str, Any]) -> None:
         user = user_of(payload)
@@ -148,6 +150,8 @@ def _current_only(
                 stale = employee.status != REQUIRES_STATUS[kind]
             else:
                 stale = employee.live != (kind in OPENS_ACCESS)
+            if employee.own_account and kind.startswith(("identity.", "dashboard.")):
+                stale = kind != "identity.sync_groups"  # un account proprio riceve solo le app
             if stale:
                 logger.info(
                     "%s per %s saltato: stato cambiato (%s, accesso %s)",

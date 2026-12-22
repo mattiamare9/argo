@@ -164,6 +164,27 @@ async def grant_access(session: AsyncSession, employee_id: str, *, actor: str) -
     return employee
 
 
+async def link_own_account(
+    session: AsyncSession, employee_id: str, account: str, *, actor: str
+) -> Employee:
+    """La persona usa già `account`, creato a mano: niente invito (nessun commit)."""
+    employee = await get(session, employee_id)
+    if employee is None:
+        raise LookupError(employee_id)
+    employee.own_account = account
+    employee.access_granted_at = employee.name_review_from = None
+    await audit.record(
+        session,
+        actor=actor,
+        action="employee.own_account_linked",
+        outcome="success",
+        target_type="employee",
+        target_id=employee.employee_id,
+        details={"account": account},
+    )
+    return employee
+
+
 async def resolve_name_review(
     session: AsyncSession, employee_id: str, *, same_person: bool, actor: str
 ) -> Employee:

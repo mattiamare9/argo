@@ -156,25 +156,37 @@ async def reconcile_app_groups(db: AsyncSession, *, triggered_by: str = "worker"
     all_apps = await applications.list_enabled(db)
     requested = {r.employee_id: r.groups for r in await db.scalars(select(AppGroupRequest))}
     started = 0
+    own = await employees.list_employees(db, access="own", page_size=employees.MAX_PAGE_SIZE)
+    for person in own.items:  # account propri: sempre tutte le app, anche quelle nuove
+        started += await _request_if_changed(
+            db, person, desired_groups([ADMIN_ROLE], all_apps), requested, triggered_by
+        )
     page = 1
     while True:
         people = await employees.list_employees(
             db, status="ACTIVE", access="granted", page=page, page_size=employees.MAX_PAGE_SIZE
         )
         for person in people.items:
-            groups = desired_groups(person.roles, all_apps)
-            if requested.get(person.employee_id, []) == groups:
-                continue
-            await _request_groups(db, person.employee_id, groups)
-            change = _as_change(person)
-            await _start_run(db, change, "access_update", STEPS["access_update"], [], triggered_by)
-            started += 1
+            started += await _request_if_changed(
+                db, person, desired_groups(person.roles, all_apps), requested, triggered_by
+            )
         if page * people.page_size >= people.total:
             break
         page += 1
     if started:
         await db.commit()
     return started
+
+
+async def _request_if_changed(
+    db: AsyncSession, person, groups: list[str], requested: dict, triggered_by: str
+) -> bool:
+    if requested.get(person.employee_id, []) == groups:
+        return False
+    await _request_groups(db, person.employee_id, groups)
+    change = _as_change(person)
+    await _start_run(db, change, "access_update", STEPS["access_update"], [], triggered_by)
+    return True
 
 
 def _as_change(employee) -> AppliedChange:
@@ -324,6 +336,8 @@ def key_state(status: str, last_run: RunStatus | None, access: str = "granted") 
     """Chiave appesa = accesso attivo; gancio vuoto = nessun accesso; ambra = da completare."""
     if last_run in ("in_progress", "partial") or access == "review":
         return "pending"
+    if access == "own":  # Argo non lo chiude mai, nemmeno a un'uscita
+        return "hung"
     if status == "INACTIVE" or access == "none":
         return "returned"
     # Attivo senza alcun run: l'account non è mai stato creato da Argo, va verificato.
@@ -378,15 +392,15 @@ async def board(db: AsyncSession) -> list[PlateOut]:
                     for app in apps
                 ),
                 # App interne: una chiave per ogni app che il ruolo apre, finché l'accesso vive.
-                *(
-                    KeyOut(name=app.name, state="hung")
-                    for app in (allowed_apps(p.roles, all_apps) if _live(p) else [])
-                ),
+                *(KeyOut(name=app.name, state="hung") for app in _open_apps(p, all_apps)),
             ],
         )
         for p in people.items
     ]
 
 
-def _live(person) -> bool:
-    return person.status == "ACTIVE" and person.access == "granted"
+def _open_apps(person, all_apps: list) -> list:
+    if person.access == "own":
+        return allowed_apps([ADMIN_ROLE], all_apps)
+    live = person.status == "ACTIVE" and person.access == "granted"
+    return allowed_apps(person.roles, all_apps) if live else []

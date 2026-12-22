@@ -114,6 +114,19 @@ async def _run_make_admin(args: argparse.Namespace) -> None:
     print(f"{args.employee_id} è amministratore di Argo (vale dal prossimo accesso)")
 
 
+async def _run_link_account(args: argparse.Namespace) -> None:
+    settings = get_settings()
+    async with httpx.AsyncClient(timeout=10) as http:
+        if await build_identity_provider(settings, http).current_roles(args.account) is None:
+            raise SystemExit(f"Account {args.account} inesistente o disattivato: nulla di fatto")
+    engine = create_engine(settings.database_url)
+    async with async_sessionmaker(engine)() as db:
+        await employees.link_own_account(db, args.employee_id, args.account, actor="user:cli")
+        await db.commit()
+    await engine.dispose()
+    print(f"{args.employee_id} usa l'account {args.account}: tutte le app, nessun invito")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -128,6 +141,9 @@ def main() -> None:
     access.add_argument("file")
     admin = commands.add_parser("make-admin", help="rende amministratore un utente già invitato")
     admin.add_argument("--employee-id", required=True)
+    link = commands.add_parser("link-account", help="collega una persona a un account già suo")
+    link.add_argument("--employee-id", required=True)
+    link.add_argument("--account", required=True, help="nome utente in Keycloak")
     args = parser.parse_args()
     if args.command == "bootstrap-admin":
         asyncio.run(_run_bootstrap(args))
@@ -137,6 +153,8 @@ def main() -> None:
         asyncio.run(_run_import_access(json.loads(Path(args.file).read_text(encoding="utf-8"))))
     elif args.command == "make-admin":
         asyncio.run(_run_make_admin(args))
+    elif args.command == "link-account":
+        asyncio.run(_run_link_account(args))
 
 
 if __name__ == "__main__":

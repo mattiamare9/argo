@@ -52,12 +52,16 @@ async def page(
     if status:
         query = query.where(Employee.status == status)
     if access == "none":
-        query = query.where(Employee.access_granted_at.is_(None))
+        query = query.where(Employee.access_granted_at.is_(None), Employee.own_account.is_(None))
+    elif access == "own":
+        query = query.where(Employee.own_account.is_not(None))
     elif access == "review":
         query = query.where(Employee.name_review_from.is_not(None))
     elif access == "granted":
         query = query.where(
-            Employee.access_granted_at.is_not(None), Employee.name_review_from.is_(None)
+            Employee.access_granted_at.is_not(None),
+            Employee.name_review_from.is_(None),
+            Employee.own_account.is_(None),
         )
     if search:
         pattern = f"%{search.lower()}%"

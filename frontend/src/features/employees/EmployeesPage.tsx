@@ -38,7 +38,8 @@ type Employee = {
   status: "ACTIVE" | "INACTIVE"
   status_changed_at: string
   created_at: string
-  access: "none" | "granted" | "review"
+  access: "none" | "granted" | "review" | "own"
+  own_account: string | null
   name_review_from: string | null
   roles: string[]
   role_state: RoleState
@@ -127,6 +128,7 @@ function ResendInvite({ employee }: { employee: Employee }) {
 }
 
 function accessLabel(e: Employee): string {
+  if (e.access === "own") return `Usa già l'account ${e.own_account}`
   if (e.status === "INACTIVE") return "—"
   if (e.access === "review") return "Sospeso: verifica il nome"
   return e.access === "granted" ? "Invitato" : "Da invitare"
@@ -530,12 +532,18 @@ export function EmployeesPage() {
                     {e.email}
                   </TableCell>
                   <TableCell>
-                    <RoleSelect
-                      employeeId={e.employee_id}
-                      name={`${e.first_name} ${e.last_name}`}
-                      roles={e.roles}
-                      state={e.role_state}
-                    />
+                    {e.access === "own" ? (
+                      <span className="text-muted-foreground">
+                        Tutte le app
+                      </span>
+                    ) : (
+                      <RoleSelect
+                        employeeId={e.employee_id}
+                        name={`${e.first_name} ${e.last_name}`}
+                        roles={e.roles}
+                        state={e.role_state}
+                      />
+                    )}
                   </TableCell>
                   <TableCell>
                     <span className="flex items-center gap-2">

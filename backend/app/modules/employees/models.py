@@ -59,6 +59,9 @@ class Employee(Base):
     # Nome di chi aveva l'accesso quando la fonte ha cambiato nome: accesso sospeso finché
     # il titolare non dice se è la stessa persona (account riassegnabili, es. EduPLANWeb).
     name_review_from: Mapped[str | None] = mapped_column(String(400))
+    # Nome utente di un account creato a mano, fuori dagli inviti (l'amministratore): apre sempre
+    # tutte le app interne; inviti, uscite e cambi nome della fonte non lo toccano mai.
+    own_account: Mapped[str | None] = mapped_column(String(100))
     # NULL = ruolo da scegliere; valorizzato e senza ruoli = "Nessun ruolo" (non da invitare).
     # Oggi uno per persona dalla dashboard, ma il modello ne ammette più di uno.
     roles_chosen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -79,6 +82,8 @@ class Employee(Base):
 
     @property
     def access(self) -> str:
+        if self.own_account:
+            return "own"
         if self.access_granted_at is None:
             return "none"
         return "review" if self.name_review_from else "granted"
