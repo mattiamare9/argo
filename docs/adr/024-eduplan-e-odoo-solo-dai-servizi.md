@@ -46,7 +46,8 @@ nessuna chiave è stata cambiata. Tutti i comandi sulla VPS.
 
 Provato in produzione il 2026-12-25: applicato, ripristinato con il passo A (tabella `api_keys` identica
 a prima: assegnazioni, chiavi cifrate, indirizzi) e riapplicato. Il passo B non è stato provato in
-produzione; l'immagine precedente è sul registro. Dopo ogni passo Reminder pagamenti ha letto
+produzione; l'immagine precedente è sul registro. Dopo il blocco e dopo ogni applicazione (non dopo il
+ripristino, dove è stata confrontata solo la tabella) Reminder pagamenti ha letto
 EduPLANWeb, Odoo e un PDF, Vendite ha letto EduPLANWeb, ChiChiama ha cercato un numero.
 
 **A. Un'app non ha più la chiave** (`Nessuna chiave … è assegnata`): Argo → Chiavi → la chiave →
