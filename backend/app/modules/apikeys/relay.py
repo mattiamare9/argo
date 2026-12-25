@@ -17,11 +17,13 @@ import time
 import httpx
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
+from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import secrets
 from app.core.config import Settings
+from app.modules.apikeys import unicredit
 from app.modules.apikeys.models import ApiKey
 from app.modules.sessions import BearerRefused, bearer_claims
 
@@ -41,6 +43,7 @@ UPSTREAMS = {
     "eplan": "https://safetia.eplanweb.it/api",  # Eduplanweb
     "brevo": "https://api.brevo.com",
     "dropbox": "https://content.dropboxapi.com",  # solo 2/files/upload nella cartella della chiave
+    "unicredit": unicredit.URL,  # solo init e verify, firmati in unicredit.py
 }
 DROPBOX_API = "https://api.dropboxapi.com"
 ODOO_DB = "safetia"  # shortcut: database fisso come nello script Reminder; nella chiave se cambia
@@ -58,6 +61,7 @@ ODOO_PDF = re.compile(r"^report/pdf/[a-z0-9_]+(\.[a-z0-9_]+)+/\d+$")
 _dropbox_tokens: dict[str, tuple[str, str, float]] = {}
 # Centro Paghe: solo letture del cartellino (Get…, ControlloPresente), mai scritture.
 CP_READ = re.compile(r"^API/CartellinoDati/CartellinoDati/(Get[A-Za-z]+|ControlloPresente)$")
+UNICREDIT = {"init": unicredit.Init, "verify": unicredit.Verify}
 MAX_BODY = 30 * 1024 * 1024  # Whisper accetta audio fino a 25 MB
 TIMEOUT = httpx.Timeout(600, connect=10)  # risposte lunghe di Claude, trascrizioni
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -228,6 +232,8 @@ async def send(
 ) -> httpx.Response:
     """Richiesta al servizio con la chiave al posto del token; risposta in streaming."""
     check_scope(key, path, method, who)
+    if key.provider == "unicredit":
+        return await unicredit_send(http, settings, key, path, body)
     try:
         auth = await credentials(http, settings, key)
     except secrets.SecretsError as exc:
@@ -346,6 +352,28 @@ async def eplan_token(http: httpx.AsyncClient, key: ApiKey, secret: str) -> str:
     return token
 
 
+async def unicredit_send(
+    http: httpx.AsyncClient, settings: Settings, key: ApiKey, path: str, body: bytes
+) -> httpx.Response:
+    """JSON dall'app, SOAP firmato verso UniCredit, JSON di ritorno."""
+    try:
+        data = UNICREDIT[path].model_validate_json(body)
+    except ValidationError as exc:
+        fields = ", ".join(str(e["loc"][0]) if e["loc"] else "corpo" for e in exc.errors())
+        raise RelayError(422, f"Dati del pagamento non validi: {fields}") from exc
+    try:
+        secret = secrets.decrypt(settings, key.ciphertext)
+        answer = await unicredit.call(http, key.client_id or "", secret, data)
+    except secrets.SecretsError as exc:
+        raise RelayError(500, "Chiave non leggibile: ARGO_SECRETS_KEY") from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        logger.warning("ponte unicredit %s: %s %s", path, type(exc).__name__, exc)
+        raise RelayError(502, "UniCredit non risponde") from exc
+    logger.info("unicredit %s %s: %s", path, data.shopID, answer.get("rc"))
+    return httpx.Response(200, stream=httpx.ByteStream(json.dumps(answer).encode()),
+                          headers={"content-type": "application/json"})  # fmt: skip
+
+
 def _is_pdf(response: httpx.Response) -> bool:
     return response.status_code == 200 and response.headers.get("content-type", "").startswith(
         "application/pdf"
@@ -443,6 +471,12 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "") -> N
     if key.provider == "odooweb":
         if method != "GET" or not ODOO_PDF.match(path):
             raise RelayError(403, "Con il login web di Odoo le app possono solo stampare un PDF")
+        return
+    if key.provider == "unicredit":
+        if method != "POST" or path not in UNICREDIT:
+            raise RelayError(
+                403, "Con UniCredit le app possono solo avviare e verificare un pagamento"
+            )
         return
     if key.provider == "eplan":
         if method != "GET":

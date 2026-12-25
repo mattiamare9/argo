@@ -19,6 +19,7 @@ Provider = Literal[
     "eplan",
     "brevo",
     "dropbox",
+    "unicredit",
 ]
 
 

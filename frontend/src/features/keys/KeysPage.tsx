@@ -71,6 +71,7 @@ type Provider =
   | "eplan"
   | "brevo"
   | "dropbox"
+  | "unicredit"
 const PROVIDERS: Record<Provider, string> = {
   claude: "Claude (Anthropic)",
   openai: "OpenAI (Whisper, GPT)",
@@ -85,6 +86,7 @@ const PROVIDERS: Record<Provider, string> = {
   eplan: "Eduplanweb (solo lettura)",
   brevo: "Brevo (email marketing e transazionali)",
   dropbox: "Dropbox (caricare file in una cartella)",
+  unicredit: "UniCredit PagOnline (POS virtuale)",
 }
 const PROVIDER_ITEMS = [
   { value: "", label: "Nessuno: solo da conservare" },
@@ -627,6 +629,23 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
                 </FieldDescription>
               </Field>
             )}
+            {provider === "unicredit" && (
+              <Field>
+                <FieldLabel htmlFor="key-client-id">Terminale</FieldLabel>
+                <Input
+                  id="key-client-id"
+                  name="client_id"
+                  required
+                  maxLength={16}
+                  placeholder="UNI_ECOM"
+                  autoComplete="off"
+                />
+                <FieldDescription>
+                  Le app possono solo avviare e verificare un pagamento. Storni
+                  e rimborsi restano nel backoffice UniCredit.
+                </FieldDescription>
+              </Field>
+            )}
             {(provider === "odoo" ||
               provider === "odooweb" ||
               provider === "eplan") && (
@@ -769,7 +788,9 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
                                 ? "Chiave API (xkeysib-…)"
                                 : provider === "dropbox"
                                   ? "App secret"
-                                  : "Chiave"}
+                                  : provider === "unicredit"
+                                    ? "Chiave di firma (kSig)"
+                                    : "Chiave"}
               </FieldLabel>
               {provider === "enablebanking" ? (
                 <>

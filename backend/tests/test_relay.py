@@ -1,6 +1,8 @@
 """Ponte delle app verso le API esterne: la chiave resta in Argo, passa solo chi ha l'app."""
 
 import base64
+import hashlib
+import hmac
 import json
 
 import httpx
@@ -687,3 +689,66 @@ async def test_dropbox_connects_with_a_code_and_uploads_only_into_its_folder(api
     )
     assert other.status_code == 403
     assert len(fake.seen) == 2
+
+
+async def test_unicredit_signs_and_only_starts_or_checks_a_payment(api, login_as) -> None:
+    seen: list[httpx.Request] = []
+
+    def bank(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/userinfo"):
+            return httpx.Response(200, json=USERS["Bearer mario"])
+        seen.append(request)
+        return httpx.Response(
+            200,
+            text='<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body>'
+            "<x><response><error>false</error><rc>IGFS_000</rc><paymentID>0012</paymentID>"
+            "<redirectURL>https://p.unicredit.it/a?b=1&amp;c=2</redirectURL></response></x>"
+            "</s:Body></s:Envelope>",
+        )
+
+    state = api._transport.app.state
+    state.settings = Settings(database_url="x", secrets_key=Fernet.generate_key().decode())
+    state.http = httpx.AsyncClient(transport=httpx.MockTransport(bank))
+    await login_as(api, "iam-admin")
+    key = {
+        "name": "UC", "provider": "unicredit", "value": "UNI_TESTKEY", "used_by": ["sopralluogo"]
+    }  # fmt: skip
+    assert (await api.post("/api/keys", json=key, headers=CSRF)).status_code == 409  # terminale
+    key["client_id"] = "UNI_ECOM"
+    assert (await api.post("/api/keys", json=key, headers=CSRF)).status_code == 201
+    api.cookies.clear()
+    url, auth = "/api/relay/sopralluogo/unicredit/", {"Authorization": "Bearer mario"}
+    init = {
+        "shopID": "CW1", "amount": 8540,
+        "notifyURL": "https://x.it/?a=1&b=2", "errorURL": "https://x.it/no",
+    }  # fmt: skip
+
+    ok = await api.post(url + "init", json=init, headers=auth)
+    assert ok.json() == {
+        "error": "false", "rc": "IGFS_000", "paymentID": "0012",
+        "redirectURL": "https://p.unicredit.it/a?b=1&c=2",
+    }  # fmt: skip
+    (sent,) = seen
+    assert str(sent.url).startswith("https://pagamenti.unicredit.it/")
+    assert "authorization" not in sent.headers
+    body = sent.content.decode()
+    signed = "UNI_ECOMCW1PURCHASE8540EURIThttps://x.it/?a=1&b=2https://x.it/no"
+    mac = hmac.new(b"UNI_TESTKEY", signed.encode(), hashlib.sha256).digest()
+    assert f"<signature>{base64.b64encode(mac).decode()}</signature>" in body
+    assert "?a=1&amp;b=2" in body and "UNI_TESTKEY" not in body
+
+    check = await api.post(url + "verify", json={"shopID": "CW1", "paymentID": "12"}, headers=auth)
+    assert check.json()["rc"] == "IGFS_000" and "<u:verify>" in seen[1].content.decode()
+
+    for op in ("credit", "voidAuth", "init/", "INIT"):
+        assert (await api.post(url + op, json=init, headers=auth)).status_code == 403
+    assert (await api.get(url + "init", headers=auth)).status_code == 403
+    for bad in (
+        {"amount": 0},
+        {"amount": 1.5},
+        {"amount": "8540"},
+        {"tid": "altro"},
+        {"shopID": "<a>"},
+    ):
+        assert (await api.post(url + "init", json=init | bad, headers=auth)).status_code == 422
+    assert len(seen) == 2
