@@ -84,7 +84,8 @@ Quando consegni, scrivi in due righe: cosa fa l'app, quali servizi di /argo-api/
 1. **Applicazioni**: l'app deve esserci (quelle del vecchio pannello ci sono già), con i ruoli
    che possono aprirla spuntati.
 2. **Chiavi**: se l'app usa Claude, OpenAI o Enable Banking, nella chiave del servizio metti
-   l'app in «Usata da».
+   l'app in «Usata da». EduPLANWeb e Odoo non si leggono dalla pagina: serve un servizio sulla VPS
+   ([ADR-024](adr/024-eduplan-e-odoo-solo-dai-servizi.md)).
 3. **Pubblicazione**: Applicazioni → Pubblicazione → «Carica l'app» (conferma con la passkey),
    scegliendo lo .zip o l'.html che ha consegnato Claude. Va online subito su
    `https://<nome>.safetia.it`; se qualcosa non va, «Torna alla precedente».

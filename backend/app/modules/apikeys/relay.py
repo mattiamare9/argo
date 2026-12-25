@@ -46,6 +46,9 @@ UPSTREAMS = {
     "unicredit": unicredit.URL,  # solo init e verify, firmati in unicredit.py
 }
 DROPBOX_API = "https://api.dropboxapi.com"
+# Dati di tutta l'azienda (persone, fatture): solo i servizi sulla VPS (service-client.sh), mai
+# il token di una persona, che dal browser leggerebbe tutto. Chi vede cosa lo decide il servizio.
+SOLO_SERVIZI = {"eplan", "odoo", "odooweb"}
 ODOO_DB = "safetia"  # shortcut: database fisso come nello script Reminder; nella chiave se cambia
 # Odoo: le app leggono soltanto (execute_kw con questi metodi), mai scritture.
 ODOO_READ = {"search_read", "read", "search_count", "fields_get", "name_get"}
@@ -215,6 +218,12 @@ async def authorize(
     if f"app-{app}" not in (user.get("groups") or []):
         logger.info("ponte negato: %s non ha l'app %s", who, app)
         raise RelayError(403, f"Non hai accesso all'app {app}")
+    # Keycloak dà questo nome agli utenti di servizio; nessuno può cambiarsi il nome utente.
+    if provider in SOLO_SERVIZI and not str(user.get("preferred_username") or "").startswith(
+        "service-account-"
+    ):
+        logger.warning("ponte negato: %s ha chiesto %s da %s", who, provider, app)
+        raise RelayError(403, f"{provider} si usa solo dal servizio dell'app, non dal browser")
     return who, await key_for(db, settings, provider, app, key_name)
 
 

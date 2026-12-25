@@ -20,6 +20,10 @@ CLAUDE = "sk-ant-api03-segretissima-1234"
 USERS = {  # token → risposta userinfo di Keycloak
     "Bearer mario": {"email": "mario@x.it", "groups": ["app-sopralluogo", "app-movimentibanca"]},
     "Bearer luca": {"email": "luca@x.it", "groups": ["app-segnaletica"]},
+    "Bearer servizio": {
+        "preferred_username": "service-account-svc-sopralluogo",
+        "groups": ["app-sopralluogo"],
+    },
 }
 PRIVATE = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PEM = PRIVATE.private_bytes(
@@ -498,7 +502,7 @@ async def test_odoo_adds_credentials_in_the_body_and_only_reads(api, login_as) -
     assert (await api.post("/api/keys", json=full, headers=CSRF)).status_code == 201
 
     api.cookies.clear()
-    mario = {"Authorization": "Bearer mario"}
+    servizio = {"Authorization": "Bearer servizio"}
     url = "/api/relay/sopralluogo/odoo/jsonrpc"
 
     def call(method: str, service: str = "object") -> dict:
@@ -507,7 +511,7 @@ async def test_odoo_adds_credentials_in_the_body_and_only_reads(api, login_as) -
             "service": service, "method": "execute_kw", "args": args}}  # fmt: skip
 
     for _ in range(2):
-        assert (await api.post(url, json=call("search_read"), headers=mario)).status_code == 200
+        assert (await api.post(url, json=call("search_read"), headers=servizio)).status_code == 200
     assert fake.logins == 1  # uid riusato
     sent = fake.seen[-1]
     assert str(sent.url) == "https://safetia.odoo.com/jsonrpc"
@@ -519,14 +523,14 @@ async def test_odoo_adds_credentials_in_the_body_and_only_reads(api, login_as) -
         "search_read",
     ]
     for body in (call("write"), call("unlink"), call("search_read", "common"), {"x": 1}):
-        assert (await api.post(url, json=body, headers=mario)).status_code in (400, 403)
-    other = await api.post("/api/relay/sopralluogo/odoo/web/session", json={}, headers=mario)
+        assert (await api.post(url, json=body, headers=servizio)).status_code in (400, 403)
+    other = await api.post("/api/relay/sopralluogo/odoo/web/session", json={}, headers=servizio)
     assert other.status_code == 403
     assert len(fake.seen) == 2
     fake.drops = 1  # connessione chiusa da Odoo: si riprova una volta
-    assert (await api.post(url, json=call("search_read"), headers=mario)).status_code == 200
+    assert (await api.post(url, json=call("search_read"), headers=servizio)).status_code == 200
     fake.drops = 2  # chiusa anche la seconda volta: 502
-    assert (await api.post(url, json=call("search_read"), headers=mario)).status_code == 502
+    assert (await api.post(url, json=call("search_read"), headers=servizio)).status_code == 502
 
 
 async def test_odooweb_logs_in_and_only_prints_pdf(api, login_as) -> None:
@@ -545,10 +549,10 @@ async def test_odooweb_logs_in_and_only_prints_pdf(api, login_as) -> None:
     assert (await api.post("/api/keys", json=key, headers=CSRF)).status_code == 201
 
     api.cookies.clear()
-    mario = {"Authorization": "Bearer mario"}
+    servizio = {"Authorization": "Bearer servizio"}
     url = "/api/relay/sopralluogo/odooweb/report/pdf/ct_invoice_notice.nehos_template/42"
     for _ in range(2):
-        ok = await api.get(url, headers=mario)
+        ok = await api.get(url, headers=servizio)
         assert ok.status_code == 200 and ok.content == b"%PDF-1"
     assert fake.logins == 1  # sessione riusata
     assert (
@@ -556,7 +560,7 @@ async def test_odooweb_logs_in_and_only_prints_pdf(api, login_as) -> None:
         == "https://safetia.odoo.com/report/pdf/ct_invoice_notice.nehos_template/42"
     )
     fake.revoked = 1  # sessione scaduta: nuovo login e si riprova una volta
-    assert (await api.get(url, headers=mario)).status_code == 200 and fake.logins == 2
+    assert (await api.get(url, headers=servizio)).status_code == 200 and fake.logins == 2
     n = len(fake.seen)
     for path in (
         "web/session/authenticate",
@@ -566,9 +570,9 @@ async def test_odooweb_logs_in_and_only_prints_pdf(api, login_as) -> None:
         "jsonrpc",
     ):
         assert (
-            await api.get(f"/api/relay/sopralluogo/odooweb/{path}", headers=mario)
+            await api.get(f"/api/relay/sopralluogo/odooweb/{path}", headers=servizio)
         ).status_code == 403
-    assert (await api.post(url, json={}, headers=mario)).status_code == 403
+    assert (await api.post(url, json={}, headers=servizio)).status_code == 403
     assert len(fake.seen) == n
 
 
@@ -592,22 +596,44 @@ async def test_eplan_gets_a_token_and_only_allows_get(api, login_as) -> None:
     assert bad.status_code == 409
 
     api.cookies.clear()
-    mario = {"Authorization": "Bearer mario"}
+    servizio = {"Authorization": "Bearer servizio"}
     for _ in range(2):
-        ok = await api.get("/api/relay/sopralluogo/eplan/Aziende?q=1", headers=mario)
+        ok = await api.get("/api/relay/sopralluogo/eplan/Aziende?q=1", headers=servizio)
         assert ok.status_code == 200
     assert fake.logins == 1
     sent = fake.seen[-1]
     assert str(sent.url) == "https://safetia.eplanweb.it/api/Aziende?q=1"
     assert sent.headers["authorization"] == "Bearer EP-TOKEN"
-    blocked = await api.post("/api/relay/sopralluogo/eplan/Aziende", json={}, headers=mario)
+    blocked = await api.post("/api/relay/sopralluogo/eplan/Aziende", json={}, headers=servizio)
     assert blocked.status_code == 403
 
     fake.revoked = 1  # token invalidato prima della scadenza: un nuovo login e si riprova una volta
-    assert (await api.get("/api/relay/sopralluogo/eplan/Aziende", headers=mario)).status_code == 200
+    assert (
+        await api.get("/api/relay/sopralluogo/eplan/Aziende", headers=servizio)
+    ).status_code == 200
     assert fake.logins == 2
     fake.revoked = 2  # rifiutato anche col token nuovo: il 401 arriva all'app
-    assert (await api.get("/api/relay/sopralluogo/eplan/Aziende", headers=mario)).status_code == 401
+    assert (
+        await api.get("/api/relay/sopralluogo/eplan/Aziende", headers=servizio)
+    ).status_code == 401
+
+
+@pytest.mark.parametrize("provider", ["eplan", "odoo", "odooweb"])
+async def test_company_data_is_only_for_services_never_for_people(
+    api, login_as, upstreams, provider
+) -> None:
+    await login_as(api, "iam-admin")
+    key = {
+        "name": provider, "provider": provider, "value": "segreto", "used_by": ["sopralluogo"],
+        "client_id": "a@x.it", "tenant_id": "https://safetia.example/x",
+    }  # fmt: skip
+    assert (await api.post("/api/keys", json=key, headers=CSRF)).status_code == 201
+    api.cookies.clear()
+    r = await api.get(
+        f"/api/relay/sopralluogo/{provider}/x", headers={"Authorization": "Bearer mario"}
+    )
+    assert r.status_code == 403 and "servizio" in r.json()["detail"]
+    assert upstreams.seen == []
 
 
 class Dropbox:

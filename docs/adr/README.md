@@ -25,5 +25,6 @@
 | [ADR-021](021-username-keycloak-uguale-a-employee-id.md) | Username Keycloak uguale a employee_id | Accettato |
 | [ADR-022](022-bff-oidc-senza-libreria.md) | Login BFF senza libreria OIDC | Accettato |
 | [ADR-023](023-snapshot-completi-dalla-fonte.md) | Snapshot completi dalla fonte | Accettato |
+| [ADR-024](024-eduplan-e-odoo-solo-dai-servizi.md) | EduPLANWeb e Odoo: dal ponte solo i servizi | Accettato |
 
 Nuova decisione → nuovo file numerato. Decisione cambiata → stato `Sostituito da ADR-NNN`.

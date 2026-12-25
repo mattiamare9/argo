@@ -509,6 +509,8 @@ Le app non contengono più le chiavi: chiamano Argo, che controlla chi è e aggi
 3. Passa solo chi è nel gruppo `app-<app>` (ruolo spuntato in Applicazioni) e solo se la chiave ha
    quell'app in "Usata da". Chi esce perde l'accesso entro 5 minuti; la chiave non si cambia.
    Ogni chiamata è nel log dell'API (`ponte <persona> <app> ...`).
+   **EduPLANWeb e Odoo** rispondono solo ai servizi sulla VPS, mai al browser o a un .exe: perché e
+   come tornare indietro in [ADR-024](adr/024-eduplan-e-odoo-solo-dai-servizi.md).
 
 Dopo aver aggiornato il proxy (`git pull` è automatico): `cd ~/argo/deploy/proxy && docker compose up -d`.
 
