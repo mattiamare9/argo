@@ -618,6 +618,45 @@ async def test_eplan_gets_a_token_and_only_allows_get(api, login_as) -> None:
     ).status_code == 401
 
 
+async def test_eplan_only_chichiama_creates_leads_and_never_twice() -> None:
+    from app.modules.apikeys import relay
+    from app.modules.apikeys.models import ApiKey
+
+    key = ApiKey(name="Eplan", provider="eplan")
+    relay.check_scope(key, "leads", "POST", app="chichiama")
+    for method, path, app in [
+        ("POST", "leads", "vendite"), ("POST", "persone", "chichiama"),
+        ("POST", "leads/1/tags", "chichiama"), ("PUT", "leads", "chichiama"),
+        ("DELETE", "leads/1", "chichiama"),
+    ]:  # fmt: skip
+        with pytest.raises(relay.RelayError):
+            relay.check_scope(key, path, method, app=app)
+
+
+@pytest.mark.parametrize(("method", "tries"), [("GET", 2), ("POST", 1)])
+async def test_eplan_repeats_reads_but_not_writes(monkeypatch, method, tries) -> None:
+    from app.modules.apikeys import relay
+    from app.modules.apikeys.models import ApiKey
+
+    seen = []
+
+    def drop(request: httpx.Request) -> httpx.Response:
+        seen.append(request.method)
+        raise httpx.ReadError("chiusa", request=request)
+
+    async def auth(*_) -> dict[str, str]:
+        return {}
+
+    monkeypatch.setattr(relay, "credentials", auth)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(drop)) as http:
+        with pytest.raises(relay.RelayError):
+            await relay.send(
+                http, Settings(database_url="x"), ApiKey(name="Eplan", provider="eplan"),
+                method=method, path="leads", query="", headers={}, body=b"{}", app="chichiama",
+            )  # fmt: skip
+    assert len(seen) == tries
+
+
 @pytest.mark.parametrize("provider", ["eplan", "odoo", "odooweb"])
 async def test_company_data_is_only_for_services_never_for_people(
     api, login_as, upstreams, provider

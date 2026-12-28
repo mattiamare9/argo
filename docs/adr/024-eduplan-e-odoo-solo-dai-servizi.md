@@ -16,6 +16,10 @@
 | `odoo` | cowork, flussolavoro, linkpagamenti, movimentibanca, pianofinanziario, reminderpagamenti | reminderpagamenti |
 | `odooweb` | cowork, flussolavoro, linkpagamenti, movimentibanca, pianofinanziario, reminderpagamenti | reminderpagamenti |
 
+**Aggiornamento 2026-12-28.** Unica scrittura ammessa verso `eplan`: `POST leads`, solo dall'app `chichiama`
+(`EPLAN_POST` in `relay.py`), per il box «Nuovo contatto» chiesto da Giorgio. Una scrittura non si ripete mai
+dopo un errore di rete. `chichiama` va aggiunta a "Usata da" della chiave `eplan`.
+
 ## Motivazione
 
 - Queste chiavi vedono i dati di tutta l'azienda e il ponte non può sapere chi deve vedere cosa:

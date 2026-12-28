@@ -49,6 +49,8 @@ DROPBOX_API = "https://api.dropboxapi.com"
 # Dati di tutta l'azienda (persone, fatture): solo i servizi sulla VPS (service-client.sh), mai
 # il token di una persona, che dal browser leggerebbe tutto. Chi vede cosa lo decide il servizio.
 SOLO_SERVIZI = {"eplan", "odoo", "odooweb"}
+# Eduplanweb: le app leggono; unica scrittura, i lead nuovi di ChiChiama (ADR-024).
+EPLAN_POST = {("chichiama", "leads")}
 ODOO_DB = "safetia"  # shortcut: database fisso come nello script Reminder; nella chiave se cambia
 # Odoo: le app leggono soltanto (execute_kw con questi metodi), mai scritture.
 ODOO_READ = {"search_read", "read", "search_count", "fields_get", "name_get"}
@@ -238,9 +240,10 @@ async def send(
     headers: dict[str, str],
     body: bytes,
     who: str = "",
+    app: str = "",
 ) -> httpx.Response:
     """Richiesta al servizio con la chiave al posto del token; risposta in streaming."""
-    check_scope(key, path, method, who)
+    check_scope(key, path, method, who, app)
     if key.provider == "unicredit":
         return await unicredit_send(http, settings, key, path, body)
     try:
@@ -266,8 +269,9 @@ async def send(
         try:
             response = await http.send(request, stream=True)
         except (httpx.ConnectError, httpx.RemoteProtocolError, httpx.ReadError) as exc:
-            # connessione chiusa dall'altra parte: Odoo ed Eduplanweb qui solo leggono, si riprova
-            if key.provider not in ("odoo", "eplan"):
+            # connessione chiusa dall'altra parte: si riprova solo ciò che legge
+            # (Odoo qui legge sempre; un lead inviato due volte in Eduplanweb sarebbe doppio)
+            if key.provider != "odoo" and (key.provider, method) != ("eplan", "GET"):
                 raise
             logger.warning("ponte %s: %s, riprovo una volta", key.provider, type(exc).__name__)
             request = http.build_request(
@@ -466,7 +470,7 @@ async def odoo_body(http: httpx.AsyncClient, settings: Settings, key: ApiKey, bo
     return json.dumps(call).encode()
 
 
-def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "") -> None:
+def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "", app: str = "") -> None:
     """Graph: solo /v1.0|beta/users/<casella della chiave>/…, più l'invio di una e-mail dalla
     propria casella (POST /users/<chi è collegato>/sendMail); tutto il resto è rifiutato.
 
@@ -488,7 +492,7 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "") -> N
             )
         return
     if key.provider == "eplan":
-        if method != "GET":
+        if method != "GET" and not (method == "POST" and (app, path) in EPLAN_POST):
             raise RelayError(403, "Da Eduplanweb le app possono solo leggere")
         return
     if key.provider == "dropbox":
