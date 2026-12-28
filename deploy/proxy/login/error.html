@@ -1,0 +1,72 @@
+<!doctype html>
+{{/* Pagina d'errore del portinaio (oauth2-proxy) al posto di quella di serie, in inglese. Si apre su
+     accessi.<dominio>/oauth2/callback: loghi dal pannello di Argo, stili qui dentro.
+     Login scaduto (manca il cookie CSRF): torna da sola all'app, che riavvia il login. */}}
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accesso non completato · Safetia</title>
+  <link rel="icon" href="/argo-safetia.svg" type="image/svg+xml">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    var saved = (document.cookie.match(/(?:^|; )argo_tema=(light|dark)/) || [])[1];
+    document.documentElement.dataset.theme = saved || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+    // L'app richiesta è in state=<nonce>:<indirizzo codificato>. Solo https e solo il nostro dominio:
+    // state arriva dall'indirizzo della pagina e chiunque può scriverlo in un link.
+    function appRichiesta() {
+      try {
+        var state = new URLSearchParams(location.search).get("state");
+        var url = new URL(decodeURIComponent(state.slice(state.indexOf(":") + 1)));
+        var dominio = location.hostname.slice(location.hostname.indexOf("."));
+        if (url.protocol === "https:" && url.hostname.endsWith(dominio)) return url.href;
+      } catch (e) { /* state assente o illeggibile: resta il collegamento normale */ }
+      return null;
+    }
+    var app = appRichiesta();
+    // Una volta al minuto: con i cookie bloccati non va in loop e resta la pagina.
+    if (app && {{eq .Message "Login Failed: Unable to find a valid CSRF token. Please try again."}}) {
+      try {
+        if (Date.now() - Number(sessionStorage.getItem("argoLoginRetry") || 0) > 60000) {
+          sessionStorage.setItem("argoLoginRetry", String(Date.now()));
+          location.replace(app);
+        }
+      } catch (e) { /* storage bloccato = cookie bloccati: resta la pagina */ }
+    }
+  </script>
+  <style>
+    :root { --bg: #f4f4f5; --fg: #262628; --card: #fff; --muted: #5c5c60; --border: #e2e2e4; --primary: #c8421a; --on-primary: #fff;
+      font-family: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, sans-serif; }
+    :root[data-theme=light] { color-scheme: light; }
+    :root[data-theme=dark] { color-scheme: dark; --bg: #18181a; --fg: #ececee; --card: #212123; --muted: #a7a7ad; --border: #2d2d30; --primary: #f15b29; --on-primary: #18181a; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--fg); line-height: 1.5; }
+    main { width: 100%; max-width: 440px; padding: 32px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+    .logo { display: block; height: 34px; margin-bottom: 28px; }
+    .on-dark, :root[data-theme=dark] .on-light { display: none; }
+    :root[data-theme=dark] .on-dark { display: block; }
+    h1 { margin: 0 0 8px; font-size: 24px; line-height: 1.25; }
+    p { margin: 0 0 24px; color: var(--muted); }
+    .accedi { display: block; padding: 13px 16px; border-radius: 8px; background: var(--primary); color: var(--on-primary);
+      font-size: 17px; font-weight: 600; text-align: center; text-decoration: none; }
+    .accedi:hover { filter: brightness(.93); }
+    .accedi:focus-visible, summary:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 2px; }
+    details { margin-top: 24px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+    summary { cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main>
+    <img class="logo on-light" src="/safetia.svg" alt="SafetIA"><img class="logo on-dark" src="/safetia-dark.svg" alt="SafetIA">
+    <h1>L'accesso non si è completato</h1>
+    <p>Succede se la pagina di accesso resta aperta a lungo, o se l'accesso parte da un'altra scheda. Riprova: se hai appena usato la passkey, entri subito. Se continua, avvisa chi gestisce gli accessi.</p>
+    <a class="accedi" id="accedi" href="{{.ProxyPrefix}}/sign_in?rd=/">Accedi di nuovo</a>
+    <details>
+      <summary>Dettagli per l'assistenza</summary>
+      Errore {{.StatusCode}}: {{.Message}}<br>Richiesta: {{.RequestID}}
+    </details>
+  </main>
+  <script>if (app) document.getElementById("accedi").href = app;</script>
+</body>
+</html>
