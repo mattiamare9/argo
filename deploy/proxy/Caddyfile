@@ -8,6 +8,13 @@
 	}
 }
 
+# Un deploy di Argo ricrea il suo Caddy: per una quindicina di secondi "argo" non esiste e login e ponte
+# davano 502. Le richieste aspettano che torni; quelle già arrivate ad Argo non si ripetono mai.
+(attendi_argo) {
+	lb_try_duration 30s
+	lb_try_interval 500ms
+}
+
 # Login Argo davanti a un'app interna: entra solo chi è nel gruppo Keycloak app-<identificativo>
 # (Argo ci mette chi ha un ruolo ammesso). Uso: import argo_login <identificativo>
 # L'app riceve chi è in X-Auth-Request-Email e X-Auth-Request-User.
@@ -39,6 +46,7 @@
 		reverse_proxy argo:80 {
 			header_up Host {$ARGO_DOMAIN}
 			header_up Authorization "Bearer {http.request.header.X-Auth-Request-Access-Token}"
+			import attendi_argo
 		}
 	}
 }
@@ -62,6 +70,7 @@
 		reverse_proxy argo:80 {
 			header_up Host {$ARGO_DOMAIN}
 			header_up Authorization "Bearer {http.request.header.X-Auth-Request-Access-Token}"
+			import attendi_argo
 		}
 	}
 	handle {
@@ -79,12 +88,16 @@
 		reverse_proxy apps-login:4180
 	}
 	handle {
-		reverse_proxy argo:80
+		reverse_proxy argo:80 {
+			import attendi_argo
+		}
 	}
 }
 
 {$ARGO_AUTH_DOMAIN} {
-	reverse_proxy argo:80
+	reverse_proxy argo:80 {
+		import attendi_argo
+	}
 }
 
 # Le altre app, un file ciascuna. Esempi:

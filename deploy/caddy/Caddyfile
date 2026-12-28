@@ -51,7 +51,8 @@ http://{$ARGO_AUTH_DOMAIN} {
 	header -Server
 	# La console e l'Admin API di Keycloak non sono esposte su Internet:
 	# il backend li raggiunge sulla rete interna (http://keycloak:8080).
-	@admin path /admin /admin/*
+	# Nemmeno il realm master: è il login di quella console, si usa solo con kcadm nel container.
+	@admin path /admin /admin/* /realms/master /realms/master/*
 	respond @admin 404
 	reverse_proxy keycloak:8080
 }
