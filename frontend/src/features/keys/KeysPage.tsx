@@ -72,6 +72,8 @@ type Provider =
   | "brevo"
   | "dropbox"
   | "unicredit"
+  | "stripe"
+  | "paypal"
 const PROVIDERS: Record<Provider, string> = {
   claude: "Claude (Anthropic)",
   openai: "OpenAI (Whisper, GPT)",
@@ -87,6 +89,8 @@ const PROVIDERS: Record<Provider, string> = {
   brevo: "Brevo (email marketing e transazionali)",
   dropbox: "Dropbox (caricare file in una cartella)",
   unicredit: "UniCredit PagOnline (POS virtuale)",
+  stripe: "Stripe (pagamenti online)",
+  paypal: "PayPal (pagamenti online)",
 }
 const PROVIDER_ITEMS = [
   { value: "", label: "Nessuno: solo da conservare" },
@@ -643,6 +647,22 @@ function NewKeyDialog({ apps }: { apps: App[] }) {
                 <FieldDescription>
                   Le app possono solo avviare e verificare un pagamento. Storni
                   e rimborsi restano nel backoffice UniCredit.
+                </FieldDescription>
+              </Field>
+            )}
+            {provider === "paypal" && (
+              <Field>
+                <FieldLabel htmlFor="key-client-id">Client ID</FieldLabel>
+                <Input
+                  id="key-client-id"
+                  name="client_id"
+                  required
+                  maxLength={200}
+                  autoComplete="off"
+                />
+                <FieldDescription>
+                  Il valore della chiave è il Secret. Le app possono solo creare
+                  un pagamento e leggere gli incassi, mai rimborsare.
                 </FieldDescription>
               </Field>
             )}

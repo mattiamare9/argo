@@ -44,11 +44,24 @@ UPSTREAMS = {
     "brevo": "https://api.brevo.com",
     "dropbox": "https://content.dropboxapi.com",  # solo 2/files/upload nella cartella della chiave
     "unicredit": unicredit.URL,  # solo init e verify, firmati in unicredit.py
+    "stripe": "https://api.stripe.com",  # solo PAGAMENTI
+    "paypal": "https://api-m.paypal.com",  # solo PAGAMENTI
 }
 DROPBOX_API = "https://api.dropboxapi.com"
 # Dati di tutta l'azienda (persone, fatture): solo i servizi sulla VPS (service-client.sh), mai
 # il token di una persona, che dal browser leggerebbe tutto. Chi vede cosa lo decide il servizio.
-SOLO_SERVIZI = {"eplan", "odoo", "odooweb"}
+SOLO_SERVIZI = {"eplan", "odoo", "odooweb", "stripe", "paypal"}
+# Stripe e PayPal: creare un pagamento, seguirlo e leggere gli incassi. Mai rimborsi o prelievi.
+PAGAMENTI = {
+    "stripe": re.compile(
+        r"POST v1/checkout/sessions(/cs_\w+/expire)?"
+        r"|GET v1/(checkout/sessions/cs_\w+|balance_transactions)"
+    ),
+    "paypal": re.compile(
+        r"POST v2/checkout/orders(/[A-Z0-9]+/capture)?"
+        r"|GET (v2/checkout/orders/[A-Z0-9]+|v1/reporting/transactions)"
+    ),
+}
 # Eduplanweb: le app leggono; unica scrittura, i lead nuovi di ChiChiama (ADR-024).
 EPLAN_POST = {("chichiama", "leads")}
 ODOO_DB = "safetia"  # shortcut: database fisso come nello script Reminder; nella chiave se cambia
@@ -59,6 +72,7 @@ GRAPH_TOKEN_URL = "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/token"
 _graph_tokens: dict[str, tuple[str, str, float]] = {}
 _cp_tokens: dict[str, tuple[str, str, float]] = {}
 _eplan_tokens: dict[str, tuple[str, str, float]] = {}
+_paypal_tokens: dict[str, tuple[str, str, float]] = {}
 _odoo_uids: dict[str, tuple[str, int]] = {}
 _odoo_sessions: dict[str, tuple[str, str]] = {}
 # Odoo col login web: solo il PDF di un documento (report/pdf/<nome del report>/<id>).
@@ -173,7 +187,7 @@ async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) 
     value = secrets.decrypt(settings, key.ciphertext)
     if key.provider == "claude":
         return {"x-api-key": value}
-    if key.provider == "openai":
+    if key.provider in ("openai", "stripe"):
         return {"authorization": f"Bearer {value}"}
     if key.provider == "cm":
         return {"x-cm-producttoken": value}
@@ -187,6 +201,8 @@ async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) 
         return {"authorization": f"Bearer {await centropaghe_token(http, key, value)}"}
     if key.provider == "eplan":
         return {"authorization": f"Bearer {await eplan_token(http, key, value)}"}
+    if key.provider == "paypal":
+        return {"authorization": f"Bearer {await paypal_token(http, key, value)}"}
     if key.provider == "odoo":
         return {}  # la chiave va nel corpo: odoo_body
     if key.provider == "odooweb":
@@ -365,6 +381,32 @@ async def eplan_token(http: httpx.AsyncClient, key: ApiKey, secret: str) -> str:
     return token
 
 
+async def paypal_token(http: httpx.AsyncClient, key: ApiKey, secret: str) -> str:
+    """Token di PayPal (client credentials), riusato finché vale."""
+    version = key.updated_at.isoformat()
+    cached = _paypal_tokens.get(str(key.id))
+    if cached and cached[0] == version and cached[2] > time.time() + 60:
+        return cached[1]
+    try:
+        response = await http.post(
+            f"{UPSTREAMS['paypal']}/v1/oauth2/token",
+            data={"grant_type": "client_credentials"},
+            auth=(key.client_id or "", secret),
+            timeout=httpx.Timeout(20),
+        )
+        body = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise RelayError(502, "PayPal (login) non raggiungibile") from exc
+    if response.status_code != 200 or "access_token" not in body:
+        logger.warning(
+            "token PayPal rifiutato per la chiave %s: %s", key.name, response.status_code
+        )
+        raise RelayError(502, f"PayPal ha rifiutato la chiave «{key.name}»")
+    token = body["access_token"]
+    _paypal_tokens[str(key.id)] = (version, token, time.time() + int(body.get("expires_in", 300)))
+    return token
+
+
 async def unicredit_send(
     http: httpx.AsyncClient, settings: Settings, key: ApiKey, path: str, body: bytes
 ) -> httpx.Response:
@@ -489,6 +531,13 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "", app:
         if method != "POST" or path not in UNICREDIT:
             raise RelayError(
                 403, "Con UniCredit le app possono solo avviare e verificare un pagamento"
+            )
+        return
+    if key.provider in PAGAMENTI:
+        if not PAGAMENTI[key.provider].fullmatch(f"{method} {path}"):
+            raise RelayError(
+                403,
+                f"Con {key.provider} le app possono solo creare un pagamento e leggere gli incassi",
             )
         return
     if key.provider == "eplan":

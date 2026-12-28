@@ -817,3 +817,76 @@ async def test_unicredit_signs_and_only_starts_or_checks_a_payment(api, login_as
     ):
         assert (await api.post(url + "init", json=init | bad, headers=auth)).status_code == 422
     assert len(seen) == 2
+
+
+@pytest.mark.parametrize("provider", ["stripe", "paypal"])
+async def test_stripe_and_paypal_only_start_payments_and_read_receipts(
+    api, login_as, provider
+) -> None:
+    seen: list[httpx.Request] = []
+
+    def upstream(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/userinfo"):
+            user = USERS["Bearer mario"]
+            if request.headers["authorization"] == "Bearer servizio":
+                user = user | {"preferred_username": "service-account-svc-sopralluogo"}
+            return httpx.Response(200, json=user)
+        seen.append(request)
+        if request.url.path == "/v1/oauth2/token":
+            return httpx.Response(200, json={"access_token": "tok-pp", "expires_in": 32400})
+        return httpx.Response(200, stream=httpx.ByteStream(b"{}"))
+
+    state = api._transport.app.state
+    state.settings = Settings(database_url="x", secrets_key=Fernet.generate_key().decode())
+    state.http = httpx.AsyncClient(transport=httpx.MockTransport(upstream))
+    await login_as(api, "iam-admin")
+    key = {"name": "P", "provider": provider, "value": "segreto", "used_by": ["sopralluogo"]}
+    if provider == "paypal":
+        assert (await api.post("/api/keys", json=key, headers=CSRF)).status_code == 409  # Client ID
+        key["client_id"] = "cid"
+    assert (await api.post("/api/keys", json=key, headers=CSRF)).status_code == 201
+    api.cookies.clear()
+    base, auth = f"/api/relay/sopralluogo/{provider}/", {"Authorization": "Bearer servizio"}
+    ok, no = {
+        "stripe": (
+            [
+                ("POST", "v1/checkout/sessions"),
+                ("GET", "v1/checkout/sessions/cs_live_a1"),
+                ("POST", "v1/checkout/sessions/cs_live_a1/expire"),
+                ("GET", "v1/balance_transactions"),
+            ],
+            [
+                ("POST", "v1/refunds"),
+                ("POST", "v1/payouts"),
+                ("GET", "v1/customers"),
+                ("GET", "v1/checkout/sessions"),
+                ("DELETE", "v1/checkout/sessions/cs_live_a1"),
+            ],
+        ),
+        "paypal": (
+            [
+                ("POST", "v2/checkout/orders"),
+                ("GET", "v2/checkout/orders/5O19"),
+                ("POST", "v2/checkout/orders/5O19/capture"),
+                ("GET", "v1/reporting/transactions"),
+            ],
+            [
+                ("POST", "v2/payments/captures/5O19/refund"),
+                ("POST", "v1/payments/payouts"),
+                ("PATCH", "v2/checkout/orders/5O19"),
+                ("GET", "v1/reporting/balances"),
+            ],
+        ),
+    }[provider]
+    for method, path in ok:
+        assert (await api.request(method, base + path, headers=auth)).status_code == 200, path
+    sent = [r for r in seen if r.url.path != "/v1/oauth2/token"]
+    token = "segreto" if provider == "stripe" else "tok-pp"
+    assert [r.headers["authorization"] for r in sent] == [f"Bearer {token}"] * len(ok)
+    assert len(seen) - len(sent) == (provider == "paypal")  # un solo login, poi riusato
+    before = len(seen)
+    for method, path in no:
+        assert (await api.request(method, base + path, headers=auth)).status_code == 403, path
+    # una persona, dal browser, mai
+    person = await api.get(base + ok[1][1], headers={"Authorization": "Bearer mario"})
+    assert person.status_code == 403 and len(seen) == before
