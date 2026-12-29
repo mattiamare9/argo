@@ -467,6 +467,15 @@ sincronizza `app/` in `/srv/apps/sopralluogo` con una chiave che può solo quell
 `/root/.ssh/authorized_keys`, segreti `SOPRALLUOGO_SSH_KEY` e `VPS_KNOWN_HOSTS`). In Argo risulta
 «Pubblicata da GitHub». Chiavi in Argo con "Usata da: sopralluogo": Claude, OpenAI, Google Places.
 
+### Riunioni (riunioni.safetia.it)
+
+App di Giorgio per i verbali (repository `mattiamare9/riunioni`: ramo `giorgio` = revisioni come arrivano
+da Drive senza chiavi, `main` = adattata a Linux). Container `riunioni` in `/root/riunioni`, nessuna porta
+pubblicata, sito in `proxy/sites/riunioni.caddy`. Si aggiorna dal PC con `deploy/pubblica.sh` (nessuna CI):
+interrompe le trascrizioni in corso. Dati nel volume `riunioni-data`: riunioni, risultati, cestino.
+Claude ed EduPLANWeb passano dal ponte con il client `svc-riunioni`; le chiavi si assegnano in Argo
+con "Usata da: riunioni".
+
 ### CatturaPagine (catturapagine.safetia.it)
 
 Programma Windows (`.exe`) del repository `mattiamare9/cattura-schermate`: a ogni push su `main`
