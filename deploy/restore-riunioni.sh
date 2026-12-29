@@ -13,8 +13,8 @@ apri() { openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:ARGO_BACKUP_
 apri "$BACKUP" | tar -xzOf - ./riunioni.tar | tar -xf - -C "$NUOVA"
 mkdir -p "$NUOVA/app/SAFETIA/RiunioniWeb/dati"
 apri "$BACKUP" | tar -xzf - -C "$NUOVA/app/SAFETIA/RiunioniWeb/dati" --strip-components=3 ./app/riunioni_riunioni-data
-for f in "$DEST"/riunioni-media/*.tar.enc; do
-  [ -e "$f" ] || continue
+# dal più vecchio: di un file salvato in più versioni deve restare l'ultima
+find "$DEST/riunioni-media" -name '*.tar.enc' -printf '%T@ %p\n' | sort -n | cut -d' ' -f2- | while IFS= read -r f; do
   apri "$f" | tar -xf - -C "$NUOVA"
 done
 echo "Riunioni ripristinata in $NUOVA ($(find "$NUOVA" -type f | wc -l) file). Le voci sono .opus accanto al nome originale."
