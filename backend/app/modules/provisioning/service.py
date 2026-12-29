@@ -72,7 +72,10 @@ def allowed_apps(roles: list[str], apps: list) -> list:
 
 
 def desired_groups(roles: list[str], apps: list) -> list[str]:
-    return sorted(app_group(a) for a in allowed_apps(roles, apps))
+    """Le app che i ruoli aprono, più `app-ruolo-<ruolo>`: un'app può distinguere chi entra."""
+    return sorted(
+        {app_group(a) for a in allowed_apps(roles, apps)} | {f"app-ruolo-{r}" for r in roles}
+    )
 
 
 async def _account_apps(db: AsyncSession) -> list:

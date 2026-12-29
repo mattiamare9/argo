@@ -70,8 +70,8 @@ async def test_groups_follow_role_matrix_and_access(session, handlers, identity,
     await employees.set_roles(session, "E003", ["amministrazione"], actor="t")  # non invitato
     await drain(session, handlers)
     assert identity.groups == {
-        "E001": {"app-sopralluogo"},
-        "E002": {"app-banca", "app-sopralluogo"},
+        "E001": {"app-ruolo-esterni", "app-sopralluogo"},
+        "E002": {"app-banca", "app-ruolo-admin", "app-sopralluogo"},
     }
     assert await provisioning.reconcile_app_groups(session) == 0  # già allineati
 
@@ -81,7 +81,7 @@ async def test_groups_follow_role_matrix_and_access(session, handlers, identity,
     latest = (await provisioning.list_runs(session, only_open=False))[0]
     assert (latest.employee_id, latest.kind) == ("E001", "access_update")
     await drain(session, handlers)
-    assert identity.groups["E001"] == {"app-banca"}
+    assert identity.groups["E001"] == {"app-banca", "app-ruolo-amministrazione"}
 
     # Cambio di matrice e app spenta: anche questi si propagano.
     banca, sopralluogo = apps[1], apps[0]
@@ -90,7 +90,10 @@ async def test_groups_follow_role_matrix_and_access(session, handlers, identity,
     await session.flush()
     assert await provisioning.reconcile_app_groups(session) == 2
     await drain(session, handlers)
-    assert identity.groups == {"E001": set(), "E002": {"app-banca"}}
+    assert identity.groups == {
+        "E001": {"app-ruolo-amministrazione"},
+        "E002": {"app-banca", "app-ruolo-admin"},
+    }
     assert "E003" not in identity.groups  # senza accesso nessun gruppo
 
 
@@ -124,7 +127,7 @@ async def test_own_account_gets_every_app_and_is_never_invited_or_closed(
     await employees.link_own_account(session, "E001", "admin", actor="t")
     await session.flush()
     await drain(session, handlers)
-    assert identity.groups == {"admin": {"app-banca", "app-sopralluogo"}}
+    assert identity.groups == {"admin": {"app-banca", "app-ruolo-admin", "app-sopralluogo"}}
     assert identity.calls == []  # niente account, mail o passkey
 
     with pytest.raises(employees.AccessRefused, match="ha già un accesso"):
@@ -136,7 +139,7 @@ async def test_own_account_gets_every_app_and_is_never_invited_or_closed(
     await session.flush()
     await provisioning.reconcile_app_groups(session)
     await drain(session, handlers)
-    everything = {"app-banca", "app-nuova", "app-sopralluogo"}
+    everything = {"app-banca", "app-nuova", "app-ruolo-admin", "app-sopralluogo"}
     assert identity.groups == {"admin": everything}
 
     # Ruolo tolto, nome cambiato e uscita nella fonte: l'account resta com'è.
