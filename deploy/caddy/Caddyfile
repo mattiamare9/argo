@@ -46,6 +46,14 @@ http://argo {
 	respond 404
 }
 
+# Passaggio dall'API al lettore della penna, che sta con Riunioni sulla rete `proxy`: solo questo percorso.
+http://caddy:8081 {
+	handle /interno/grafia {
+		reverse_proxy riunioni:8776
+	}
+	respond 404
+}
+
 http://{$ARGO_AUTH_DOMAIN} {
 	encode zstd gzip
 	header -Server

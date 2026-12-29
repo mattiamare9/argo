@@ -1,5 +1,6 @@
 import uuid
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -90,6 +91,25 @@ async def reveal_key(
     except (service.KeyNotFound, service.KeyConflict) as exc:
         raise _http(exc) from exc
     return {"value": value}
+
+
+@relay_router.post("/sopralluogo/grafia")
+async def read_handwriting(request: Request) -> Response:
+    """App Android di Sopralluogo: la versione web ci arriva dal proprio sito."""
+    http, settings = request.app.state.http, request.app.state.settings
+    try:
+        await relay.person(http, settings, "sopralluogo", request.headers.get("authorization"))
+        if int(request.headers.get("content-length") or 0) > relay.MAX_BODY:
+            raise relay.RelayError(413, "Richiesta troppo grande")
+        body = await request.body()
+        if len(body) > relay.MAX_BODY:
+            raise relay.RelayError(413, "Richiesta troppo grande")
+        read = await http.post(relay.GRAFIA, content=body, timeout=relay.TIMEOUT)
+    except relay.RelayError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=exc.status)
+    except httpx.HTTPError:
+        return JSONResponse({"detail": "Lettura gratuita non raggiungibile"}, status_code=502)
+    return Response(read.content, status_code=read.status_code, media_type="application/json")
 
 
 @relay_router.api_route(

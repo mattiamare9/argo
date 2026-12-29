@@ -84,6 +84,9 @@ _dropbox_tokens: dict[str, tuple[str, str, float]] = {}
 # Centro Paghe: solo letture del cartellino (Get…, ControlloPresente), mai scritture.
 CP_READ = re.compile(r"^API/CartellinoDati/CartellinoDati/(Get[A-Za-z]+|ControlloPresente)$")
 UNICREDIT = {"init": unicredit.Init, "verify": unicredit.Verify}
+# Lettura gratuita della penna, sul server di Riunioni: niente chiave. Ci si arriva dal Caddy
+# di Argo (deploy/caddy/Caddyfile), perché l'API non sta sulla rete delle app.
+GRAFIA = "http://caddy:8081/interno/grafia"
 MAX_BODY = 30 * 1024 * 1024  # Whisper accetta audio fino a 25 MB
 TIMEOUT = httpx.Timeout(600, connect=10)  # risposte lunghe di Claude, trascrizioni
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
@@ -218,6 +221,24 @@ async def credentials(http: httpx.AsyncClient, settings: Settings, key: ApiKey) 
         raise RelayError(500, f"La chiave «{key.name}» non è una chiave privata valida") from exc
 
 
+async def person(
+    http: httpx.AsyncClient, settings: Settings, app: str, authorization: str | None
+) -> dict:
+    """Chi chiama, se il suo token è valido e ha l'app."""
+    try:
+        user = await bearer_claims(http, settings, authorization)
+    except BearerRefused as exc:
+        raise RelayError(exc.status, str(exc)) from exc
+    if f"app-{app}" not in (user.get("groups") or []):
+        logger.info("ponte negato: %s non ha l'app %s", caller(user), app)
+        raise RelayError(403, f"Non hai accesso all'app {app}")
+    return user
+
+
+def caller(user: dict) -> str:
+    return user.get("email") or user.get("preferred_username") or user.get("sub")
+
+
 async def authorize(
     http: httpx.AsyncClient,
     db: AsyncSession,
@@ -231,14 +252,8 @@ async def authorize(
     """Chi chiama e con quale chiave; prima di leggere il corpo della richiesta."""
     if provider not in UPSTREAMS or not SLUG.match(app):
         raise RelayError(404, "Servizio sconosciuto")
-    try:
-        user = await bearer_claims(http, settings, authorization)
-    except BearerRefused as exc:
-        raise RelayError(exc.status, str(exc)) from exc
-    who = user.get("email") or user.get("preferred_username") or user.get("sub")
-    if f"app-{app}" not in (user.get("groups") or []):
-        logger.info("ponte negato: %s non ha l'app %s", who, app)
-        raise RelayError(403, f"Non hai accesso all'app {app}")
+    user = await person(http, settings, app, authorization)
+    who = caller(user)
     # Keycloak dà questo nome agli utenti di servizio; nessuno può cambiarsi il nome utente.
     if provider in SOLO_SERVIZI and not str(user.get("preferred_username") or "").startswith(
         "service-account-"

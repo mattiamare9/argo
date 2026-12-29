@@ -107,6 +107,19 @@ async def test_only_people_with_the_app_reach_the_service_and_never_see_the_key(
     assert json.loads(sent.content) == body
 
 
+async def test_handwriting_needs_the_app_and_no_key(api, upstreams) -> None:
+    url, body = "/api/relay/sopralluogo/grafia", {"pagine": [[[[1, 2], [3, 4]]]]}
+    for token, status in ((None, 401), ("Bearer falso", 401), ("Bearer luca", 403)):
+        headers = {"Authorization": token} if token else {}
+        assert (await api.post(url, json=body, headers=headers)).status_code == status
+    assert upstreams.seen == []
+    ok = await api.post(url, json=body, headers={"Authorization": "Bearer mario", "Cookie": "a=b"})
+    assert ok.status_code == 200 and ok.json() == {"ok": True}
+    (sent,) = upstreams.seen
+    assert str(sent.url) == "http://caddy:8081/interno/grafia" and json.loads(sent.content) == body
+    assert "authorization" not in sent.headers and "cookie" not in sent.headers
+
+
 async def test_enable_banking_calls_are_signed_with_the_private_key(
     api, login_as, upstreams
 ) -> None:
