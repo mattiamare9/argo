@@ -475,6 +475,10 @@ pubblicata, sito in `proxy/sites/riunioni.caddy`. Si aggiorna dal PC con `deploy
 interrompe le trascrizioni in corso. Dati nel volume `riunioni-data`: riunioni, risultati, cestino.
 Claude ed EduPLANWeb passano dal ponte con il client `svc-riunioni`; le chiavi si assegnano in Argo
 con "Usata da: riunioni".
+La posta parte con il token della persona (chiave «Outlook automazione»): il ponte lascia a Riunioni solo
+`sendMail` dalla casella di chi è collegato (`GRAPH_SOLO_PROPRIA` in `relay.py`), mai automazione@.
+La lettura gratuita della penna serve anche Sopralluogo: `proxy/sites/sopralluogo.caddy` manda lì
+`/api/penna-grafia`; se Riunioni è ferma, Sopralluogo perde solo quel pulsante.
 
 ### CatturaPagine (catturapagine.safetia.it)
 
