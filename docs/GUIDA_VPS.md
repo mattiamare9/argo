@@ -330,6 +330,11 @@ crontab -e       # aggiungi la riga sotto
 30 2 * * * cd /root/argo/deploy && ./backup.sh compose.prod.yaml .env.prod /var/backups/argo >> /var/backups/argo/backup.log 2>&1
 ```
 
+Il backup comprende i database delle app e, di Riunioni, verbali e documenti. Audio e foto di Riunioni si
+salvano una volta sola in `/var/backups/argo/riunioni-media` (voce in Opus, circa 11 MB l'ora; dei video resta
+la sola voce). Per riaverli in una cartella nuova: `./restore-riunioni.sh .env.prod <backup> /var/backups/argo <cartella>`.
+I backup vecchi non si cancellano da soli, e un file tolto da Riunioni resta in `riunioni-media`.
+
 Ogni notte alle 2:30 un backup cifrato. Va anche copiato **fuori** dalla VPS (passo da
 definire: uno storage esterno).
 
