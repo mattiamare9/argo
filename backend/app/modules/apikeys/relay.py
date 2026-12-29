@@ -64,6 +64,9 @@ PAGAMENTI = {
 }
 # Eduplanweb: le app leggono; unica scrittura, i lead nuovi di ChiChiama (ADR-024).
 EPLAN_POST = {("chichiama", "leads")}
+# Graph: app aperte a molte persone che spediscono solo dalla casella di chi è collegato; la
+# casella della chiave non si legge né si usa (dal browser lo potrebbe fare chiunque abbia l'app).
+GRAPH_SOLO_PROPRIA = {"riunioni"}
 ODOO_DB = "safetia"  # shortcut: database fisso come nello script Reminder; nella chiave se cambia
 # Odoo: le app leggono soltanto (execute_kw con questi metodi), mai scritture.
 ODOO_READ = {"search_read", "read", "search_count", "fields_get", "name_get"}
@@ -566,13 +569,16 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "", app:
     )
     own_mail = method == "POST" and len(parts) == 4 and parts[3] == "sendMail"
     allowed = allowed and (
-        parts[2].lower() == key.mailbox
+        (parts[2].lower() == key.mailbox and app not in GRAPH_SOLO_PROPRIA)
         or (own_mail and "@" in who and parts[2].lower() == who.lower())
     )
     if not allowed:
         raise RelayError(
             403,
-            f"La chiave «{key.name}» vale solo per la casella {key.mailbox or '(non impostata)'}",
+            f"L'app {app} può solo inviare e-mail dalla casella di chi è collegato"
+            if app in GRAPH_SOLO_PROPRIA
+            else f"La chiave «{key.name}» vale solo per la casella "
+            f"{key.mailbox or '(non impostata)'}",
         )
 
 

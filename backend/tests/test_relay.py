@@ -633,6 +633,23 @@ async def test_eplan_only_chichiama_creates_leads_and_never_twice() -> None:
             relay.check_scope(key, path, method, app=app)
 
 
+async def test_riunioni_sends_only_from_the_mailbox_of_who_is_signed_in() -> None:
+    from app.modules.apikeys import relay
+    from app.modules.apikeys.models import ApiKey
+
+    key = ApiKey(name="Outlook", provider="graph", mailbox="automazione@x.it")
+    relay.check_scope(key, "v1.0/users/Mario@x.it/sendMail", "POST", "mario@x.it", "riunioni")
+    for method, path in [
+        ("POST", "v1.0/users/automazione@x.it/sendMail"),
+        ("GET", "v1.0/users/automazione@x.it/messages"),
+        ("GET", "v1.0/users/mario@x.it/messages"),
+        ("POST", "v1.0/users/luigi@x.it/sendMail"),
+    ]:
+        with pytest.raises(relay.RelayError):
+            relay.check_scope(key, path, method, "mario@x.it", "riunioni")
+    relay.check_scope(key, "v1.0/users/automazione@x.it/messages", app="statolavoratori")
+
+
 @pytest.mark.parametrize(("method", "tries"), [("GET", 2), ("POST", 1)])
 async def test_eplan_repeats_reads_but_not_writes(monkeypatch, method, tries) -> None:
     from app.modules.apikeys import relay
