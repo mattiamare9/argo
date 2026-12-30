@@ -663,6 +663,24 @@ async def test_riunioni_sends_only_from_the_mailbox_of_who_is_signed_in() -> Non
     relay.check_scope(key, "v1.0/users/automazione@x.it/messages", app="statolavoratori")
 
 
+async def test_cowork_reads_only_lessons_from_eplan() -> None:
+    from app.modules.apikeys import relay
+    from app.modules.apikeys.models import ApiKey
+
+    key = ApiKey(name="Eplan", provider="eplan")
+    relay.check_scope(key, "corsi/lezioni", "GET", "", "cowork")
+    relay.check_scope(key, "persone", "GET", "", "riunioni")
+    for method, path in [
+        ("GET", "persone"),
+        ("GET", "corsi"),
+        ("GET", "corsi/lezioni/"),
+        ("GET", "corsi/1/lezioni/2/partecipanti"),
+        ("POST", "corsi/lezioni"),
+    ]:
+        with pytest.raises(relay.RelayError):
+            relay.check_scope(key, path, method, "", "cowork")
+
+
 async def test_cowork_uses_only_calendars_and_sending() -> None:
     from app.modules.apikeys import relay
     from app.modules.apikeys.models import ApiKey

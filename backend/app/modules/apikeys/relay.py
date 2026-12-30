@@ -64,6 +64,8 @@ PAGAMENTI = {
 }
 # Eduplanweb: le app leggono; unica scrittura, i lead nuovi di ChiChiama (ADR-024).
 EPLAN_POST = {("chichiama", "leads")}
+# Eduplanweb: app che leggono solo questo percorso. Cowork: quando la sala corsi è occupata.
+EPLAN_SOLO = {"cowork": "corsi/lezioni"}
 # Graph: app aperte a molte persone che spediscono solo dalla casella di chi è collegato; la
 # casella della chiave non si legge né si usa (dal browser lo potrebbe fare chiunque abbia l'app).
 GRAPH_SOLO_PROPRIA = {"riunioni"}
@@ -571,6 +573,8 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "", app:
     if key.provider == "eplan":
         if method != "GET" and not (method == "POST" and (app, path) in EPLAN_POST):
             raise RelayError(403, "Da Eduplanweb le app possono solo leggere")
+        if path != EPLAN_SOLO.get(app, path):
+            raise RelayError(403, f"Da Eduplanweb l'app {app} legge solo {EPLAN_SOLO[app]}")
         return
     if key.provider == "dropbox":
         if method != "POST" or path != "2/files/upload":
