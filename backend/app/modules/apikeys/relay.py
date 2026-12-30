@@ -67,6 +67,15 @@ EPLAN_POST = {("chichiama", "leads")}
 # Graph: app aperte a molte persone che spediscono solo dalla casella di chi è collegato; la
 # casella della chiave non si legge né si usa (dal browser lo potrebbe fare chiunque abbia l'app).
 GRAPH_SOLO_PROPRIA = {"riunioni"}
+# Graph: app che dalla casella della chiave usano solo questo, e solo dal loro servizio. Cowork:
+# calendari e invio; la posta di quelle caselle non si legge mai.
+GRAPH_SOLO = {
+    "cowork": re.compile(
+        r"GET (calendarView|calendars|calendars/[^/]+/calendarView)"
+        r"|POST (sendMail|calendars/[^/]+/events)"
+        r"|DELETE calendars/[^/]+/events/[^/]+"
+    )
+}
 ODOO_DB = "safetia"  # shortcut: database fisso come nello script Reminder; nella chiave se cambia
 # Odoo: le app leggono soltanto (execute_kw con questi metodi), mai scritture.
 ODOO_READ = {"search_read", "read", "search_count", "fields_get", "name_get"}
@@ -255,7 +264,8 @@ async def authorize(
     user = await person(http, settings, app, authorization)
     who = caller(user)
     # Keycloak dà questo nome agli utenti di servizio; nessuno può cambiarsi il nome utente.
-    if provider in SOLO_SERVIZI and not str(user.get("preferred_username") or "").startswith(
+    only_service = provider in SOLO_SERVIZI or (provider == "graph" and app in GRAPH_SOLO)
+    if only_service and not str(user.get("preferred_username") or "").startswith(
         "service-account-"
     ):
         logger.warning("ponte negato: %s ha chiesto %s da %s", who, provider, app)
@@ -587,6 +597,8 @@ def check_scope(key: ApiKey, path: str, method: str = "GET", who: str = "", app:
         (parts[2].lower() == key.mailbox and app not in GRAPH_SOLO_PROPRIA)
         or (own_mail and "@" in who and parts[2].lower() == who.lower())
     )
+    if app in GRAPH_SOLO and not GRAPH_SOLO[app].fullmatch(f"{method} {'/'.join(parts[3:])}"):
+        raise RelayError(403, f"L'app {app} può usare solo i calendari e l'invio di e-mail")
     if not allowed:
         raise RelayError(
             403,

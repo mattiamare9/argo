@@ -96,3 +96,18 @@ async def test_one_key_per_service_and_app(api, login_as, secrets_key) -> None:
         headers=CSRF,
     )
     assert openai.status_code == 201
+    for box in ("scadenze", "automazione"):  # Graph: una chiave per casella, l'app nomina quale
+        graph = await api.post(
+            "/api/keys",
+            json={
+                "value": VALUE,
+                "provider": "graph",
+                "name": f"Outlook {box}",
+                "used_by": ["appunti"],
+                "tenant_id": "11111111-1111-1111-1111-111111111111",
+                "client_id": "22222222-2222-2222-2222-222222222222",
+                "mailbox": f"{box}@example.com",
+            },
+            headers=CSRF,
+        )
+        assert graph.status_code == 201, graph.text

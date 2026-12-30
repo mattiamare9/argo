@@ -663,6 +663,44 @@ async def test_riunioni_sends_only_from_the_mailbox_of_who_is_signed_in() -> Non
     relay.check_scope(key, "v1.0/users/automazione@x.it/messages", app="statolavoratori")
 
 
+async def test_cowork_uses_only_calendars_and_sending() -> None:
+    from app.modules.apikeys import relay
+    from app.modules.apikeys.models import ApiKey
+
+    key = ApiKey(name="Outlook", provider="graph", mailbox="aula@x.it")
+    base, who = "v1.0/users/aula@x.it/", "service-account-svc-cowork"
+    for method, path in [
+        ("GET", "calendarView"),
+        ("GET", "calendars"),
+        ("GET", "calendars/AA=/calendarView"),
+        ("POST", "calendars/AA=/events"),
+        ("DELETE", "calendars/AA=/events/BB="),
+        ("POST", "sendMail"),
+    ]:
+        relay.check_scope(key, base + path, method, who, "cowork")
+    for method, path in [
+        ("GET", base + "messages"),
+        ("GET", base + "mailFolders/inbox/messages"),
+        ("GET", base + "contacts"),
+        ("DELETE", base + "calendars/AA="),
+        ("PATCH", base + "calendars/AA=/events/BB="),
+        ("GET", "v1.0/users/capo@x.it/calendarView"),
+    ]:
+        with pytest.raises(relay.RelayError):
+            relay.check_scope(key, path, method, who, "cowork")
+
+
+async def test_cowork_mailboxes_are_closed_to_people(api, upstreams, monkeypatch) -> None:
+    from app.modules.apikeys import relay
+
+    monkeypatch.setitem(relay.GRAPH_SOLO, "sopralluogo", relay.GRAPH_SOLO["cowork"])
+    refused = await api.get(
+        "/api/relay/sopralluogo/graph/v1.0/users/aula@x.it/calendarView",
+        headers={"Authorization": "Bearer mario"},
+    )
+    assert refused.status_code == 403 and "servizio" in refused.json()["detail"]
+
+
 @pytest.mark.parametrize(("method", "tries"), [("GET", 2), ("POST", 1)])
 async def test_eplan_repeats_reads_but_not_writes(monkeypatch, method, tries) -> None:
     from app.modules.apikeys import relay
